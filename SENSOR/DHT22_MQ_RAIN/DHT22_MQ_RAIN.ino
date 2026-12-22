@@ -3,8 +3,9 @@
 #include <DHT.h>
 
 // ================= WIFI =================
-#define WIFI_SSID "Click Here For Viruses 🦠"
-#define WIFI_PASSWORD "7383527213"
+// Replace with your local Wi-Fi credentials before flashing (do not commit real passwords)
+#define WIFI_SSID "YOUR_WIFI_SSID"
+#define WIFI_PASSWORD "YOUR_WIFI_PASSWORD"
 
 // ================= FIREBASE =================
 #define API_KEY "AIzaSyC6BVnaEqgXYZK2MdRDxSK0lXiLWa7zDDc"

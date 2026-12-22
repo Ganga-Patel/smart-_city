@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node webapp/server.js",
     "start": "node webapp/server.js",
-    "bridge": "node bridge.js"
+    "bridge": "node bridge.js",
+    "test": "node --test tests/forecasting.test.js tests/realtime_predictive.test.js tests/phase_a_fog_gps.test.js tests/phase_b_parking_fog.test.js tests/phase_c_security_aco.test.js tests/phase_e_transit_tracking.test.js tests/phase_f_healthcare_emergency.test.js"
   },
   "keywords": [
     "iot",

@@ -528,6 +528,31 @@
         </div>
       </div>
 
+      <!-- Next-6h Hardware Temperature Forecast vs. Weather API Strip -->
+      <div class="p-4 rounded-2xl bg-dark-950/70 border border-violet-500/20 flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-1">
+          <div class="flex items-center gap-2 text-xs font-bold text-violet-300 uppercase tracking-wider">
+            <i data-lucide="trending-up" class="w-4 h-4 text-violet-400"></i>
+            Next-6h Hardware Temp Forecast vs. Weather API
+          </div>
+          <div id="sensorForecastProvenance" class="text-[11px] font-mono text-slate-400">Loading forecast model metrics...</div>
+        </div>
+        <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
+          <div class="px-3 py-1.5 rounded-xl bg-dark-900 border border-slate-800">
+            <span class="text-slate-400">Hardware +6h:</span>
+            <span id="sensorForecastHwVal" class="font-bold text-violet-300 ml-1">--</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-dark-900 border border-slate-800">
+            <span class="text-slate-400">Weather API +6h:</span>
+            <span id="sensorForecastApiVal" class="font-bold text-emerald-300 ml-1">--</span>
+          </div>
+          <div class="px-3 py-1.5 rounded-xl bg-dark-900 border border-slate-800">
+            <span class="text-slate-400">MAE / RMSE:</span>
+            <span id="sensorForecastErrVal" class="font-bold text-sky-300 ml-1">--</span>
+          </div>
+        </div>
+      </div>
+
     </section>
 
   </main>

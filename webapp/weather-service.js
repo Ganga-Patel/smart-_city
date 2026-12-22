@@ -15,8 +15,8 @@
 const fs = require('fs');
 const path = require('path');
 
-// Weatherstack API Configuration
-const WEATHERSTACK_API_KEY = process.env.WEATHERSTACK_API_KEY || 'ec4f42c4481e2da61e4656ae48c1cd24';
+// Weatherstack API Configuration (set WEATHERSTACK_API_KEY in .env or environment)
+const WEATHERSTACK_API_KEY = process.env.WEATHERSTACK_API_KEY || '';
 const PRIMARY_LOCATION = 'Anand, Gujarat';
 const FALLBACK_LOCATION = 'Vadodara, Gujarat';
 
@@ -162,6 +162,9 @@ function parseWeatherFile() {
  * Fetch raw weather data from Weatherstack API for a given location query
  */
 async function callWeatherstackApi(queryLocation) {
+  if (!WEATHERSTACK_API_KEY) {
+    throw new Error('WEATHERSTACK_API_KEY is not configured');
+  }
   const url = `http://api.weatherstack.com/current?access_key=${WEATHERSTACK_API_KEY}&query=${encodeURIComponent(queryLocation)}`;
   
   const controller = new AbortController();

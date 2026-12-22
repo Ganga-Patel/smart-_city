@@ -4,6 +4,14 @@ const { initializeApp, cert } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const smartcityService = require('./smartcity-service');
 const mapplsTrafficService = require('./mappls-traffic-service');
+const olaMapsTrafficService = require('./ola-maps-traffic-service');
+const forecastingService = require('./forecasting-service');
+const realtimePredictiveService = require('./realtime-predictive-service');
+const fogGatewayService = require('./fog-gateway-service');
+const parkingFogService = require('./parking-fog-service');
+const fogSecurityService = require('./fog-security-service');
+const transitTrackingService = require('./transit-tracking-service');
+const healthcareEmergencyService = require('./healthcare-emergency-service');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -17,6 +25,9 @@ try {
     databaseURL: "https://smartcity-61fad-default-rtdb.firebaseio.com/"
   });
   db = getDatabase();
+  fogGatewayService.setFirebaseDb(db);
+  parkingFogService.setFirebaseDb(db);
+  transitTrackingService.setFirebaseDb(db);
   console.log("🔥 Firebase Admin SDK connected to smartcity-61fad-default-rtdb");
 } catch (err) {
   console.error("⚠️ Failed to initialize Firebase Admin SDK:", err.message);
@@ -323,7 +334,8 @@ app.get('/api/location/weather', async (req, res) => {
   }
 
   // Cache key rounded to 2 decimals (~1.1 km resolution)
-  const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const providerTag = olaMapsTrafficService.isOlaActive() ? 'ola' : 'mappls';
+  const cacheKey = `${providerTag}:${lat.toFixed(2)},${lon.toFixed(2)}`;
   const cached = locationWeatherCache.get(cacheKey);
   if (cached && (Date.now() - cached.timestamp < LOCATION_WEATHER_TTL_MS)) {
     return res.json(cached.data);
@@ -403,7 +415,10 @@ app.get('/api/location/weather', async (req, res) => {
     };
 
     // 3. Urban Traffic Mobility Payload (Worldwide Corridor Telemetry)
-    const trafficPayload = await mapplsTrafficService.fetchTrafficForLocation(lat, lon, name);
+    const activeTrafficService = olaMapsTrafficService.isOlaActive()
+      ? olaMapsTrafficService
+      : mapplsTrafficService;
+    const trafficPayload = await activeTrafficService.fetchTrafficForLocation(lat, lon, name);
 
     // 4. Solar & Lunar Ephemeris Payload
     const astronomyPayload = smartcityService.computeAstronomy(wRes.daily, new Date());
@@ -462,6 +477,593 @@ app.get('/api/sensors', async (req, res) => {
   }
 });
 
+// =========================================================================
+// MULTI-MODULE PREDICTIVE ANALYTICS & FORECASTING ENDPOINTS (PHASE D)
+// =========================================================================
+
+/**
+ * GET /api/forecast?module=temperature|traffic&horizon=1h|3h|6h|24h&model=ridge_ar|holt_winters|seasonal_naive
+ * Returns time-series predictions, Weather API comparison (for temperature),
+ * and recorded dataset/model/evaluation metrics.
+ */
+app.get('/api/forecast', async (req, res) => {
+  try {
+    const moduleName = (req.query.module || 'temperature').toLowerCase();
+    const horizon = (req.query.horizon || '6h').toLowerCase();
+    const model = (req.query.model || 'ridge_ar').toLowerCase();
+    const lat = req.query.lat !== undefined ? parseFloat(req.query.lat) : 22.5645;
+    const lon = req.query.lon !== undefined ? parseFloat(req.query.lon) : 72.9289;
+    const forceRefresh = req.query.refresh === 'true';
+
+    let latestHardwareSensor = null;
+    if (moduleName === 'temperature') {
+      const cfg = smartcityService.readConfigFromTextFiles();
+      latestHardwareSensor = await smartcityService.fetchFirebaseSensorData(db, cfg.firebaseDbUrl);
+      forecastingService.appendHardwareSample(latestHardwareSensor);
+    }
+
+    const forecast = await forecastingService.getModuleForecast({
+      module: moduleName,
+      horizon,
+      model,
+      lat,
+      lon,
+      forceRefresh,
+      latestHardwareSensor
+    });
+    res.json(forecast);
+  } catch (err) {
+    console.error('Error generating forecast:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/forecast/metrics
+ * Returns all recorded forecasting datasets, horizons, models, and evaluation metrics.
+ */
+app.get('/api/forecast/metrics', async (req, res) => {
+  try {
+    let registry = forecastingService.readForecastRegistry();
+    if (!registry.runs || Object.keys(registry.runs).length === 0) {
+      registry = await forecastingService.evaluateAllModels();
+    }
+    res.json({ success: true, ...registry });
+  } catch (err) {
+    console.error('Error reading forecast metrics:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/forecast/evaluate
+ * Runs full walk-forward evaluation across modules, models, and horizons and updates registry.
+ */
+app.post('/api/forecast/evaluate', async (req, res) => {
+  try {
+    const cfg = smartcityService.readConfigFromTextFiles();
+    const latestHardwareSensor = await smartcityService.fetchFirebaseSensorData(db, cfg.firebaseDbUrl);
+    forecastingService.appendHardwareSample(latestHardwareSensor);
+
+    const registry = await forecastingService.evaluateAllModels({
+      latestHardwareSensor
+    });
+    res.json({ success: true, ...registry });
+  } catch (err) {
+    console.error('Error running forecast evaluation:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// REAL-TIME PREDICTIVE STREAMING & PROACTIVE INCIDENT ENDPOINTS
+// =========================================================================
+
+/**
+ * GET /api/realtime/predictive-summary?module=temperature|traffic|aqi&mode=live|replay
+ * Returns current rolling nowcasts (+5m..+60m), live prediction drift,
+ * recurring patterns, and proactive incident predictions with mitigations.
+ */
+app.get('/api/realtime/predictive-summary', async (req, res) => {
+  try {
+    const moduleName = (req.query.module || 'temperature').toLowerCase();
+    const mode = (req.query.mode || 'live').toLowerCase();
+    const engine = mode === 'replay' ? realtimePredictiveService.replayEngine : realtimePredictiveService;
+
+    if (mode === 'replay') {
+      engine.stepDatasetReplay();
+    } else {
+      const current = engine.getPredictiveSummary(moduleName);
+      if (current.bufferCount === 0) {
+        await smartcityService.getUnifiedDashboardData(db);
+      }
+    }
+
+    res.json(engine.getPredictiveSummary(moduleName));
+  } catch (err) {
+    console.error('Error generating real-time predictive summary:', err);
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/realtime/predictive-stream?module=temperature|traffic|aqi&mode=live|replay
+ * Server-Sent Events (SSE) endpoint pushing live predictive analytics every 5 seconds.
+ */
+app.get('/api/realtime/predictive-stream', async (req, res) => {
+  let moduleName = (req.query.module || 'temperature').toLowerCase();
+  const mode = (req.query.mode || 'live').toLowerCase();
+  const engine = mode === 'replay' ? realtimePredictiveService.replayEngine : realtimePredictiveService;
+
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const sendPacket = () => {
+    try {
+      const payload = engine.getPredictiveSummary(moduleName);
+      res.write(`event: predictive\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch (_) {}
+  };
+
+  // Seed initial data if empty
+  if (mode === 'replay') {
+    engine.stepDatasetReplay();
+  } else if (engine.getPredictiveSummary(moduleName).bufferCount === 0) {
+    await smartcityService.getUnifiedDashboardData(db).catch(() => {});
+  }
+  sendPacket();
+
+  const unsub = engine.subscribe(() => {
+    sendPacket();
+  });
+
+  const intervalId = setInterval(() => {
+    if (mode === 'replay') {
+      engine.stepDatasetReplay();
+    } else {
+      sendPacket();
+    }
+  }, 5000);
+
+  req.on('close', () => {
+    clearInterval(intervalId);
+    unsub();
+    res.end();
+  });
+});
+
+/**
+ * POST /api/realtime/simulate-tick
+ * Allows no-hardware verification of proactive incident prediction & drift detection.
+ * Body: { preset: 'heat_ramp' | 'traffic_jam' | 'spike' | 'reset', mode?: 'live'|'replay', activeModule?: 'temperature'|'traffic' }
+ */
+app.post('/api/realtime/simulate-tick', (req, res) => {
+  try {
+    const { preset, mode, activeModule, module: modName, value, secondaryValue } = req.body || {};
+    const engine = mode === 'replay' ? realtimePredictiveService.replayEngine : realtimePredictiveService;
+    const result = engine.simulateIncidentScenario(preset, {
+      activeModule,
+      module: modName,
+      value,
+      secondaryValue
+    });
+    res.json({ success: true, ...result });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// PHASE A: UNIFIED FOG GATEWAY & LIVE ESP NODE TRACKING ENDPOINTS
+// =========================================================================
+
+function feedRealtimeFromFogPacket(packet) {
+  if (!packet?.sensors) return;
+  const { temperature, humidity } = packet.sensors;
+  if (!Number.isFinite(temperature)) return;
+  realtimePredictiveService.ingestLiveSnapshot({
+    timestamp: new Date(packet.timestamp || Date.now()).toISOString(),
+    firebaseSensor: {
+      temperature,
+      humidity: Number.isFinite(humidity) ? humidity : 55,
+      isLive: true
+    }
+  });
+}
+
+/**
+ * POST /api/fog/ingest
+ * Accepts canonical or legacy telemetry packets from bridge.js / ESP HTTP fallback.
+ */
+app.post('/api/fog/ingest', async (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = await fogGatewayService.ingestPacket(body, {
+      forceQueue: Boolean(body.forceQueue)
+    });
+    if (!result.quarantined) {
+      feedRealtimeFromFogPacket(result.packet);
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/nodes/live
+ * Returns registered ESP/Fog nodes with [lat, lon], GPS fix, sensors, status, and breadcrumb trail.
+ */
+app.get('/api/nodes/live', (req, res) => {
+  try {
+    res.json({
+      success: true,
+      ...fogGatewayService.getLiveNodes()
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/nodes/simulate
+ * No-hardware simulator endpoint (presets: 'anand_patrol', 'gas_alert', 'offline_queue').
+ */
+app.post('/api/nodes/simulate', async (req, res) => {
+  try {
+    const result = await fogGatewayService.simulateNode(req.body || {});
+    if (!result.quarantined) {
+      feedRealtimeFromFogPacket(result.packet);
+    }
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/fog/flush
+ * Manually trigger FIFO flush of buffered Fog packets in data/fog_queue.jsonl.
+ */
+app.post('/api/fog/flush', async (req, res) => {
+  try {
+    const result = await fogGatewayService.flushQueue();
+    res.json(result);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// PHASE B: FOG SMART PARKING OCCUPANCY & LATENCY BENCHMARK ENDPOINTS
+// =========================================================================
+
+/**
+ * GET /api/parking/lots
+ * Returns all Anand parking lots, slot availability, recent events, and latest benchmark.
+ */
+app.get('/api/parking/lots', (req, res) => {
+  try {
+    res.json(parkingFogService.getLotsSummary());
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/parking/ingest
+ * Ingests a parking bay sensor event (from ESP8266 IR node, MQTT bridge, or UI bay toggle).
+ */
+app.post('/api/parking/ingest', (req, res) => {
+  try {
+    const result = parkingFogService.ingestParkingEvent(req.body || {});
+    res.json({
+      ...result,
+      summary: parkingFogService.getLotsSummary()
+    });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/parking/stream
+ * Server-Sent Events (SSE) pushing live parking lot occupancy changes in real time.
+ */
+app.get('/api/parking/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const sendSummary = () => {
+    try {
+      const payload = parkingFogService.getLotsSummary();
+      res.write(`event: parking\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch (_) {}
+  };
+
+  sendSummary();
+  const unsub = parkingFogService.subscribe(() => sendSummary());
+  const heartbeatId = setInterval(() => sendSummary(), 15000);
+
+  req.on('close', () => {
+    clearInterval(heartbeatId);
+    unsub();
+    res.end();
+  });
+});
+
+/**
+ * POST /api/parking/simulate
+ * Generates dummy parking arrival/departure events for no-hardware verification.
+ */
+app.post('/api/parking/simulate', (req, res) => {
+  try {
+    const result = parkingFogService.simulateDummyTraffic(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/parking/benchmark & POST /api/parking/benchmark
+ * Retrieves or runs Fog vs. Cloud MQTT+Firebase latency comparison benchmark.
+ */
+app.get('/api/parking/benchmark', (req, res) => {
+  try {
+    const latest = parkingFogService.readLatestBenchmark();
+    res.json({ success: true, benchmark: latest });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/parking/benchmark', async (req, res) => {
+  try {
+    const report = await parkingFogService.runLatencyBenchmark(req.body || {});
+    res.json(report);
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// PHASE C: FOG AI SECURITY (CLUSTERING + ACO) & QUARANTINE ENDPOINTS
+// =========================================================================
+
+/**
+ * GET /api/security/status
+ * Returns node trust scores, quarantine statuses, incidents, and ACO vs. baseline metrics.
+ */
+app.get('/api/security/status', (req, res) => {
+  try {
+    res.json(fogSecurityService.getSecurityStatus());
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * GET /api/security/stream
+ * Server-Sent Events (SSE) stream pushing Fog security & trust updates in real time.
+ */
+app.get('/api/security/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const sendSecurity = () => {
+    try {
+      const payload = fogSecurityService.getSecurityStatus();
+      res.write(`event: security\ndata: ${JSON.stringify(payload)}\n\n`);
+    } catch (_) {}
+  };
+
+  sendSecurity();
+  const unsub = fogSecurityService.subscribe(() => sendSecurity());
+  const heartbeatId = setInterval(() => sendSecurity(), 15000);
+
+  req.on('close', () => {
+    clearInterval(heartbeatId);
+    unsub();
+    res.end();
+  });
+});
+
+/**
+ * POST /api/security/simulate-attack
+ * Injects attack preset packets (sensor_spoof, packet_flood, gps_teleport, stuck_fault) through Fog gateway.
+ */
+app.post('/api/security/simulate-attack', async (req, res) => {
+  try {
+    const result = await fogGatewayService.simulateAttack(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/security/aco/train
+ * Runs ACO feature selection + K-Means calibration and persists data/security_aco_benchmark.json.
+ */
+app.post('/api/security/aco/train', (req, res) => {
+  try {
+    const benchmark = fogSecurityService.runAcoOptimization({ ...(req.body || {}), persist: true });
+    fogSecurityService.notifySubscribers();
+    res.json({ success: true, benchmark });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+/**
+ * POST /api/security/quarantine/:nodeId & POST /api/security/release/:nodeId
+ * Manual operator quarantine or trust release controls.
+ */
+app.post('/api/security/quarantine/:nodeId', (req, res) => {
+  try {
+    const nodeSecurity = fogSecurityService.quarantineNode(
+      req.params.nodeId,
+      req.body?.reason || 'Manual operator quarantine'
+    );
+    res.json({ success: true, nodeSecurity, status: fogSecurityService.getSecurityStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/security/release/:nodeId', (req, res) => {
+  try {
+    const nodeSecurity = fogSecurityService.releaseNode(req.params.nodeId);
+    res.json({ success: true, nodeSecurity, status: fogSecurityService.getSecurityStatus() });
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// PHASE E: LIVE VEHICLE / CITY BUS GPS TRACKING ENDPOINTS
+// =========================================================================
+
+app.get('/api/transit/vehicles', (req, res) => {
+  try {
+    res.json(transitTrackingService.getFleetSummary());
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/transit/ingest', (req, res) => {
+  try {
+    const result = transitTrackingService.ingestVehicleGps(req.body || {});
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/transit/stream', (req, res) => {
+  res.setHeader('Content-Type', 'text/event-stream');
+  res.setHeader('Cache-Control', 'no-cache, no-transform');
+  res.setHeader('Connection', 'keep-alive');
+  if (typeof res.flushHeaders === 'function') res.flushHeaders();
+
+  const sendFleet = () => {
+    try {
+      res.write(`event: transit\ndata: ${JSON.stringify(transitTrackingService.getFleetSummary())}\n\n`);
+    } catch (_) {}
+  };
+
+  sendFleet();
+  const unsub = transitTrackingService.subscribe(() => sendFleet());
+  const heartbeatId = setInterval(() => sendFleet(), 15000);
+
+  req.on('close', () => {
+    clearInterval(heartbeatId);
+    unsub();
+    res.end();
+  });
+});
+
+app.get('/api/transit/eta', (req, res) => {
+  try {
+    const result = transitTrackingService.getCitizenEtaForLocation({
+      stopKey: req.query.stopKey,
+      stopName: req.query.stopName,
+      routeId: req.query.routeId,
+      lat: req.query.lat,
+      lon: req.query.lon
+    });
+    res.json(result);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/transit/simulate', (req, res) => {
+  try {
+    const { action = 'step', intervalMs = 2000, scenario, delayedVehicleId } = req.body || {};
+    let summary;
+    if (scenario) {
+      transitTrackingService.setSimulationScenario(scenario, delayedVehicleId);
+    }
+    if (action === 'start') {
+      summary = transitTrackingService.startAutoSimulation(intervalMs);
+    } else if (action === 'stop') {
+      summary = transitTrackingService.stopAutoSimulation();
+    } else if (action === 'scenario') {
+      summary = transitTrackingService.getFleetSummary();
+    } else {
+      summary = transitTrackingService.stepFleet();
+    }
+    res.json(summary);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// =========================================================================
+// PHASE F: HEALTHCARE SERVICES & EMERGENCY RESPONSE ENDPOINTS
+// =========================================================================
+
+app.get('/api/healthcare/places', (req, res) => {
+  try {
+    res.json({
+      success: true,
+      presetPlaces: healthcareEmergencyService.getPresetPlaces(),
+      emergencyHelplines: healthcareEmergencyService.getEmergencyHelplines()
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
+app.get('/api/healthcare/nearby', async (req, res) => {
+  try {
+    const data = await healthcareEmergencyService.getNearbyHealthcare({
+      placeId: req.query.placeId,
+      place: req.query.place,
+      name: req.query.name,
+      lat: req.query.lat,
+      lon: req.query.lon,
+      radiusKm: req.query.radiusKm,
+      speedKmh: req.query.speedKmh,
+      refresh: req.query.refresh === 'true'
+    });
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+app.post('/api/healthcare/sos-preview', async (req, res) => {
+  try {
+    const data = await healthcareEmergencyService.previewEmergencyDispatch(req.body || {});
+    res.json(data);
+  } catch (err) {
+    res.status(400).json({ success: false, error: err.message });
+  }
+});
+
+// Temporary standalone Ola Maps (Ola India) test endpoint
+app.get('/api/traffic/test-ola', async (req, res) => {
+  const lat = req.query.lat !== undefined ? parseFloat(req.query.lat) : 22.5645;
+  const lon = req.query.lon !== undefined ? parseFloat(req.query.lon) : 72.9289;
+  const name = req.query.name ? String(req.query.name).trim() : smartcityService.FIXED_LOCATION;
+  try {
+    const data = await olaMapsTrafficService.fetchTrafficForLocation(lat, lon, name);
+    res.json(data);
+  } catch (err) {
+    res.status(500).json({ success: false, provider: 'ola', error: err.message });
+  }
+});
+
 // Health check endpoint
 app.get('/api/health', (req, res) => {
   res.json({
@@ -490,6 +1092,13 @@ app.listen(PORT, () => {
   console.log(`📊 Unified API: http://localhost:${PORT}/api/dashboard-data`);
   console.log(`📁 Serving assets from: ${path.join(__dirname, 'public')}`);
   console.log(`====================================================`);
+
+  // Background real-time telemetry sampler (populates streaming engine every 10s)
+  smartcityService.getUnifiedDashboardData(db).catch(() => {});
+  const bgTimer = setInterval(() => {
+    smartcityService.getUnifiedDashboardData(db).catch(() => {});
+  }, 10000);
+  if (typeof bgTimer.unref === 'function') bgTimer.unref();
 });
 
 module.exports = app;

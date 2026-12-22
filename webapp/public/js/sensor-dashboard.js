@@ -37,6 +37,7 @@ class MinimalSensorDashboardApp {
 
     this.hasReceivedWebSocketData = false;
     this.lastPacketTimestamp = null;
+    this.latestForecast = null;
   }
 
   async init() {
@@ -46,6 +47,7 @@ class MinimalSensorDashboardApp {
     this.initChart();
     this.initFirebase();
     this.render12hStats();
+    this.fetchHardwareForecast();
 
     if (window.lucide) window.lucide.createIcons();
   }
@@ -730,6 +732,7 @@ class MinimalSensorDashboardApp {
         if (lastRec) this.renderLiveCards(lastRec);
         this.render12hStats();
         this.update12hChart();
+        if (this.latestForecast) this.renderHardwareForecast(this.latestForecast);
       });
     }
 
@@ -803,6 +806,41 @@ class MinimalSensorDashboardApp {
     const el = document.getElementById('lastUpdatedText');
     if (el) {
       el.textContent = new Date(timestamp).toLocaleTimeString('en-GB');
+    }
+  }
+
+  async fetchHardwareForecast() {
+    try {
+      const res = await fetch('/api/forecast?module=temperature&horizon=6h&model=ridge_ar', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success) {
+        this.latestForecast = data;
+        this.renderHardwareForecast(data);
+      }
+    } catch (_) {}
+  }
+
+  renderHardwareForecast(data) {
+    const unit = this.isFahrenheit ? '°F' : '°C';
+    const conv = (c) => typeof c === 'number' ? (this.isFahrenheit ? (c * 1.8 + 32).toFixed(1) : c.toFixed(1)) : '--';
+    const lastPt = data.forecast?.[data.forecast.length - 1];
+    const m = data.metrics?.primaryModel || {};
+
+    const provEl = document.getElementById('sensorForecastProvenance');
+    if (provEl) provEl.textContent = `${data.model} • ${data.dataset?.provenance || ''}`;
+
+    const hwEl = document.getElementById('sensorForecastHwVal');
+    if (hwEl && lastPt) hwEl.textContent = `${conv(lastPt.predicted)} ${unit}`;
+
+    const apiEl = document.getElementById('sensorForecastApiVal');
+    if (apiEl && lastPt) apiEl.textContent = lastPt.weatherApiForecast != null ? `${conv(lastPt.weatherApiForecast)} ${unit}` : '--';
+
+    const errEl = document.getElementById('sensorForecastErrVal');
+    if (errEl && m.mae != null && m.rmse != null) {
+      const mae = this.isFahrenheit ? (m.mae * 1.8).toFixed(2) : m.mae.toFixed(2);
+      const rmse = this.isFahrenheit ? (m.rmse * 1.8).toFixed(2) : m.rmse.toFixed(2);
+      errEl.textContent = `${mae} / ${rmse} ${unit}`;
     }
   }
 }

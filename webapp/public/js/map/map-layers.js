@@ -15,6 +15,10 @@ import { SmartCityWeatherLayer } from './weather-layer.js';
 import { SmartCityTemperatureLayer } from './temperature-layer.js';
 import { SmartCityTrafficLayer } from './traffic-layer.js';
 import { SmartCityAirQualityLayer } from './air-quality-layer.js';
+import { SmartCityEspNodesLayer } from './esp-nodes-layer.js';
+import { SmartCityParkingLayer } from './parking-layer.js';
+import { SmartCityTransitLayer } from './transit-layer.js';
+import { SmartCityHealthcareLayer } from './healthcare-layer.js';
 
 export class SmartCityMapLayers {
   constructor(mapManager, mapState) {
@@ -26,6 +30,10 @@ export class SmartCityMapLayers {
     this.temperatureLayer = new SmartCityTemperatureLayer(this.mapManager, this.mapState);
     this.trafficLayer = new SmartCityTrafficLayer(this.mapManager, this.mapState);
     this.airQualityLayer = new SmartCityAirQualityLayer(this.mapManager, this.mapState);
+    this.espNodesLayer = new SmartCityEspNodesLayer(this.mapManager, this.mapState);
+    this.parkingLayer = new SmartCityParkingLayer(this.mapManager, this.mapState);
+    this.transitLayer = new SmartCityTransitLayer(this.mapManager, this.mapState);
+    this.healthcareLayer = new SmartCityHealthcareLayer(this.mapManager, this.mapState);
 
     // Dynamic Selected Location Telemetry State
     this.searchedLocation = null;
@@ -83,6 +91,26 @@ export class SmartCityMapLayers {
     // Traffic layer renders spatial road corridors on the canvas
     if (layerKey === 'traffic' && this.trafficLayer) {
       this.trafficLayer.setVisible(isActive);
+    }
+
+    // ESP IoT + GPS nodes layer
+    if (layerKey === 'espNodes' && this.espNodesLayer) {
+      this.espNodesLayer.setVisible(isActive);
+    }
+
+    // Smart Parking Lots layer
+    if (layerKey === 'parking' && this.parkingLayer) {
+      this.parkingLayer.setVisible(isActive);
+    }
+
+    // Live Public Transit / Bus GPS layer
+    if (layerKey === 'transit' && this.transitLayer) {
+      this.transitLayer.setVisible(isActive);
+    }
+
+    // Healthcare & Emergency layer
+    if (layerKey === 'healthcare' && this.healthcareLayer) {
+      this.healthcareLayer.setVisible(isActive);
     }
 
     // Keep weatherLayer, temperatureLayer, airQualityLayer floating text badges off canvas,
@@ -236,6 +264,42 @@ export class SmartCityMapLayers {
     this.updateTopLeftHud();
   }
 
+  updateLiveNodes(liveNodesPayload) {
+    this.latestLiveNodes = liveNodesPayload;
+    if (this.espNodesLayer && liveNodesPayload) {
+      this.espNodesLayer.updateNodes(liveNodesPayload);
+      this.espNodesLayer.setVisible(this.mapState.isLayerActive('espNodes'));
+    }
+    this.updateTopLeftHud();
+  }
+
+  updateParkingLots(parkingPayload) {
+    this.latestParkingLots = parkingPayload;
+    if (this.parkingLayer && parkingPayload) {
+      this.parkingLayer.updateLots(parkingPayload);
+      this.parkingLayer.setVisible(this.mapState.isLayerActive('parking'));
+    }
+    this.updateTopLeftHud();
+  }
+
+  updateTransitFleet(fleetPayload) {
+    this.latestTransitFleet = fleetPayload;
+    if (this.transitLayer && fleetPayload) {
+      this.transitLayer.updateFleet(fleetPayload);
+      this.transitLayer.setVisible(this.mapState.isLayerActive('transit'));
+    }
+    this.updateTopLeftHud();
+  }
+
+  updateHealthcareData(healthPayload) {
+    this.latestHealthcare = healthPayload;
+    if (this.healthcareLayer && healthPayload) {
+      this.healthcareLayer.updateFacilities(healthPayload);
+      this.healthcareLayer.setVisible(this.mapState.isLayerActive('healthcare'));
+    }
+    this.updateTopLeftHud();
+  }
+
   /**
    * Primary centralized orchestration entrypoint invoked once per 10-second polling cycle
    * Synchronizes telemetry and updates the Top-Left HUD
@@ -281,6 +345,18 @@ export class SmartCityMapLayers {
       if (this.airQualityLayer) {
         this.airQualityLayer.updateData(data.airQuality);
       }
+    }
+
+    if (data && data.liveNodes) {
+      this.updateLiveNodes(data.liveNodes);
+    }
+
+    if (data && data.parkingLots) {
+      this.updateParkingLots(data.parkingLots);
+    }
+
+    if (data && data.transitFleet) {
+      this.updateTransitFleet(data.transitFleet);
     }
 
     // Keep floating badges off canvas
@@ -416,6 +492,10 @@ export class SmartCityMapLayers {
     const tempCard = document.getElementById('hudTemperatureCard');
     const trafficCard = document.getElementById('hudTrafficCard');
     const airCard = document.getElementById('hudAirQualityCard');
+    const espCard = document.getElementById('hudEspNodesCard');
+    const parkingCard = document.getElementById('hudParkingCard');
+    const transitCard = document.getElementById('hudTransitCard');
+    const healthCard = document.getElementById('hudHealthcareCard');
     const noFiltersMsg = document.getElementById('hudNoFiltersMsg');
 
     const weatherIconEl = document.getElementById('hudWeatherIcon');
@@ -441,13 +521,67 @@ export class SmartCityMapLayers {
     const showTemp = this.mapState.isLayerActive('temperature');
     const showTraffic = this.mapState.isLayerActive('traffic');
     const showAir = this.mapState.isLayerActive('airQuality');
+    const showEsp = this.mapState.isLayerActive('espNodes');
+    const showParking = this.mapState.isLayerActive('parking');
+    const showTransit = this.mapState.isLayerActive('transit');
+    const showHealthcare = this.mapState.isLayerActive('healthcare');
 
     if (weatherCard) weatherCard.classList.toggle('hidden', !showWeather);
     if (tempCard) tempCard.classList.toggle('hidden', !showTemp);
     if (trafficCard) trafficCard.classList.toggle('hidden', !showTraffic);
     if (airCard) airCard.classList.toggle('hidden', !showAir);
+    if (espCard) espCard.classList.toggle('hidden', !showEsp);
+    if (parkingCard) parkingCard.classList.toggle('hidden', !showParking);
+    if (transitCard) transitCard.classList.toggle('hidden', !showTransit);
+    if (healthCard) healthCard.classList.toggle('hidden', !showHealthcare);
 
-    const hasAnyActiveFilter = showWeather || showTemp || showTraffic || showAir;
+    // Update ESP Nodes & Smart Parking HUD cards
+    const espCountEl = document.getElementById('hudEspNodesCount');
+    const espDetailEl = document.getElementById('hudEspNodesDetail');
+    const nodes = this.latestLiveNodes?.nodes || [];
+    if (espCountEl) espCountEl.textContent = `${nodes.length} Live`;
+    if (espDetailEl) {
+      if (nodes.length > 0 && nodes[0].location?.lat != null) {
+        espDetailEl.textContent = `${nodes[0].nodeId}: ${nodes[0].location.lat.toFixed(4)}, ${nodes[0].location.lon.toFixed(4)}`;
+      } else {
+        espDetailEl.textContent = 'Click Simulate ESP+GPS';
+      }
+    }
+
+    const parkAvailEl = document.getElementById('hudParkingAvail');
+    const parkDetailEl = document.getElementById('hudParkingDetail');
+    const pTotals = this.latestParkingLots?.totals;
+    if (parkAvailEl) {
+      parkAvailEl.textContent = pTotals ? `${pTotals.availableSlots}/${pTotals.totalSlots} Free` : '--/--';
+    }
+    if (parkDetailEl && pTotals) {
+      parkDetailEl.textContent = `${pTotals.totalLots} Lots • ${pTotals.occupancyPct}% Occupied`;
+    }
+
+    const transitCountEl = document.getElementById('hudTransitCount');
+    const transitDetailEl = document.getElementById('hudTransitDetail');
+    const tVehicles = this.latestTransitFleet?.vehicles || [];
+    if (transitCountEl) transitCountEl.textContent = `${tVehicles.length} Buses`;
+    if (transitDetailEl) {
+      if (tVehicles.length > 0) {
+        const b = tVehicles[0];
+        transitDetailEl.textContent = `${b.vehicleId} -> ${b.nextStopName} (${b.etaText})`;
+      } else {
+        transitDetailEl.textContent = '3 Anand Bus Routes';
+      }
+    }
+
+    const healthDistEl = document.getElementById('hudHealthcareDist');
+    const healthDetailEl = document.getElementById('hudHealthcareDetail');
+    const nearH = this.latestHealthcare?.nearestEmergency?.hospital;
+    if (healthDistEl) healthDistEl.textContent = nearH ? `${nearH.distanceKm} km` : '108 / 112';
+    if (healthDetailEl) {
+      healthDetailEl.textContent = nearH
+        ? `${nearH.name} (~${nearH.ambulanceEtaMin}m)`
+        : `${this.latestHealthcare?.counts?.hospitals ?? 0} Hospitals Nearby`;
+    }
+
+    const hasAnyActiveFilter = showWeather || showTemp || showTraffic || showAir || showEsp || showParking || showTransit || showHealthcare;
     if (noFiltersMsg) {
       noFiltersMsg.classList.toggle('hidden', hasAnyActiveFilter);
     }

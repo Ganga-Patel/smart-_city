@@ -796,8 +796,41 @@
           </div>
         </div>
 
-        <!-- Quick Controls: Center View, Fullscreen, and Collapsible Hide/Show -->
+        <!-- Quick Controls: Simulate ESP+GPS, Center View, Fullscreen, and Collapsible Hide/Show -->
         <div class="flex items-center flex-wrap gap-2">
+          <!-- Simulate ESP+GPS Node Button (No-Hardware Verification) -->
+          <button id="simulateEspNodeBtn" type="button" title="Simulate mobile ESP8266+GPS node along Anand patrol route" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <i data-lucide="radio" class="w-3.5 h-3.5 text-emerald-400"></i>
+            <span class="hidden sm:inline">Simulate ESP+GPS</span>
+            <span id="espNodesCountBadge" class="px-1.5 py-0.2 rounded bg-dark-950/80 text-[10px] font-mono text-emerald-300 border border-emerald-500/30">0</span>
+          </button>
+
+          <!-- Quick Simulate Parking Event Button (Updates Map Pins Immediately) -->
+          <button id="mapSimulateParkingBtn" type="button" title="Simulate car entry/exit on Anand parking lots and watch pins update live" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <i data-lucide="car" class="w-3.5 h-3.5 text-sky-400"></i>
+            <span class="hidden sm:inline">Simulate Parking</span>
+            <span id="mapParkingCountBadge" class="px-1.5 py-0.2 rounded bg-dark-950/80 text-[10px] font-mono text-sky-300 border border-sky-500/30">--/--</span>
+          </button>
+
+          <!-- Quick Simulate Attack Button (Phase C Fog ACO Quarantine Demo) -->
+          <button id="mapSimulateAttackBtn" type="button" title="Inject a malicious node attack to watch Fog ACO+KMeans quarantine it on the map" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-rose-400"></i>
+            <span class="hidden sm:inline">Simulate Attack</span>
+            <span id="mapQuarantinedBadge" class="px-1.5 py-0.2 rounded bg-dark-950/80 text-[10px] font-mono text-rose-300 border border-rose-500/30">0</span>
+          </button>
+
+          <!-- Live City Bus / Vehicle GPS Tracker Controls (Phase E) -->
+          <button id="mapStepTransitBtn" type="button" title="Move live Anand City Buses one GPS step along routes" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <i data-lucide="bus" class="w-3.5 h-3.5 text-purple-400"></i>
+            <span class="hidden sm:inline">Move Buses</span>
+            <span id="mapTransitCountBadge" class="px-1.5 py-0.2 rounded bg-dark-950/80 text-[10px] font-mono text-purple-300 border border-purple-500/30">3</span>
+          </button>
+
+          <button id="mapAutoTransitBtn" type="button" title="Toggle continuous live bus GPS movement every 2 seconds" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-purple-500 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer">
+            <i data-lucide="play" class="w-3.5 h-3.5 text-purple-400"></i>
+            <span id="mapAutoTransitLabel" class="hidden sm:inline">Auto-Track</span>
+          </button>
+
           <!-- Center on Location Button -->
           <button id="mapResetBtn" title="Center map camera on active location" class="px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-sky-500 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer">
             <i data-lucide="locate-fixed" class="w-3.5 h-3.5 text-sky-400"></i>
@@ -943,6 +976,76 @@
                   </div>
                 </div>
 
+                <!-- ESP IoT Nodes Summary Card -->
+                <div id="hudEspNodesCard" class="p-2 rounded-lg bg-dark-900/90 border border-slate-800 hover:border-emerald-500/40 transition flex items-center justify-between gap-2 group">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1 rounded bg-emerald-500/15 text-emerald-400 flex-shrink-0">
+                      <i data-lucide="cpu" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="text-[10px] uppercase font-bold text-emerald-400 block">ESP IoT Nodes</span>
+                      <span id="hudEspNodesDetail" class="text-[10px] text-slate-300 truncate block">Click Simulate ESP+GPS</span>
+                    </div>
+                  </div>
+                  <span id="hudEspNodesCount" class="text-xs font-bold font-mono text-white flex-shrink-0">0 Live</span>
+                </div>
+
+                <!-- Smart Parking Summary Card -->
+                <div id="hudParkingCard" class="p-2 rounded-lg bg-dark-900/90 border border-slate-800 hover:border-sky-500/40 transition flex items-center justify-between gap-2 cursor-pointer group">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1 rounded bg-sky-500/15 text-sky-400 flex-shrink-0">
+                      <i data-lucide="car" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="text-[10px] uppercase font-bold text-sky-400 block">Smart Parking</span>
+                      <span id="hudParkingDetail" class="text-[10px] text-slate-300 truncate block">3 Anand Lots</span>
+                    </div>
+                  </div>
+                  <span id="hudParkingAvail" class="text-xs font-bold font-mono text-white flex-shrink-0">--/--</span>
+                </div>
+
+                <!-- Fog AI Security Summary Card (Phase C) -->
+                <div id="hudSecurityCard" class="p-2 rounded-lg bg-dark-900/90 border border-slate-800 hover:border-rose-500/40 transition flex items-center justify-between gap-2 cursor-pointer group">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1 rounded bg-rose-500/15 text-rose-400 flex-shrink-0">
+                      <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="text-[10px] uppercase font-bold text-rose-400 block">Fog Security (ACO)</span>
+                      <span id="hudSecurityDetail" class="text-[10px] text-slate-300 truncate block">0 Quarantined &bull; F1 --%</span>
+                    </div>
+                  </div>
+                  <span id="hudSecurityBlocked" class="text-xs font-bold font-mono text-emerald-300 flex-shrink-0">SAFE</span>
+                </div>
+
+                <!-- Live Public Transit / Bus Tracking Card (Phase E) -->
+                <div id="hudTransitCard" class="p-2 rounded-lg bg-dark-900/90 border border-slate-800 hover:border-purple-500/40 transition flex items-center justify-between gap-2 cursor-pointer group">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1 rounded bg-purple-500/15 text-purple-400 flex-shrink-0">
+                      <i data-lucide="bus" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="text-[10px] uppercase font-bold text-purple-400 block">City Buses (GPS)</span>
+                      <span id="hudTransitDetail" class="text-[10px] text-slate-300 truncate block">3 Anand Bus Routes</span>
+                    </div>
+                  </div>
+                  <span id="hudTransitCount" class="text-xs font-bold font-mono text-purple-300 flex-shrink-0">3 Buses</span>
+                </div>
+
+                <!-- Healthcare & Emergency Card (Phase F) -->
+                <div id="hudHealthcareCard" class="p-2 rounded-lg bg-dark-900/90 border border-slate-800 hover:border-rose-500/40 transition flex items-center justify-between gap-2 cursor-pointer group">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <div class="p-1 rounded bg-rose-500/15 text-rose-400 flex-shrink-0">
+                      <i data-lucide="heart-pulse" class="w-3.5 h-3.5"></i>
+                    </div>
+                    <div class="min-w-0">
+                      <span class="text-[10px] uppercase font-bold text-rose-400 block">Hospitals &amp; SOS</span>
+                      <span id="hudHealthcareDetail" class="text-[10px] text-slate-300 truncate block">Scanning nearby hospitals...</span>
+                    </div>
+                  </div>
+                  <span id="hudHealthcareDist" class="text-xs font-bold font-mono text-rose-300 flex-shrink-0">108</span>
+                </div>
+
                 <!-- No Filters Selected Notice (Shown when all checkboxes are off) -->
                 <div id="hudNoFiltersMsg" class="hidden p-3 text-center rounded-lg bg-dark-900/60 border border-slate-800 text-[11px] text-slate-400">
                   <i data-lucide="filter" class="w-4 h-4 mx-auto mb-1 text-slate-500"></i>
@@ -990,6 +1093,34 @@
                     <input type="checkbox" id="layerToggleAirQuality" checked class="w-3.5 h-3.5 rounded border-slate-700 bg-dark-800 text-emerald-500 focus:ring-0 focus:ring-offset-0">
                     <i data-lucide="shield-alert" class="w-3 h-3 text-emerald-400 flex-shrink-0"></i>
                     <span class="text-[11px] truncate">Air Quality</span>
+                  </label>
+
+                  <!-- ESP IoT + GPS Nodes Filter Toggle -->
+                  <label class="flex items-center gap-1.5 p-1.5 rounded-lg bg-dark-900/90 border border-slate-700/70 text-xs font-semibold text-slate-300 hover:border-emerald-500/60 cursor-pointer transition select-none">
+                    <input type="checkbox" id="layerToggleEspNodes" checked class="w-3.5 h-3.5 rounded border-slate-700 bg-dark-800 text-emerald-500 focus:ring-0 focus:ring-offset-0">
+                    <i data-lucide="cpu" class="w-3 h-3 text-emerald-400 flex-shrink-0"></i>
+                    <span class="text-[11px] truncate">ESP IoT Nodes</span>
+                  </label>
+
+                  <!-- Smart Parking Lots Filter Toggle -->
+                  <label class="flex items-center gap-1.5 p-1.5 rounded-lg bg-dark-900/90 border border-slate-700/70 text-xs font-semibold text-slate-300 hover:border-sky-500/60 cursor-pointer transition select-none">
+                    <input type="checkbox" id="layerToggleParking" checked class="w-3.5 h-3.5 rounded border-slate-700 bg-dark-800 text-sky-500 focus:ring-0 focus:ring-offset-0">
+                    <i data-lucide="car" class="w-3 h-3 text-sky-400 flex-shrink-0"></i>
+                    <span class="text-[11px] truncate">Smart Parking</span>
+                  </label>
+
+                  <!-- Live City Buses GPS Filter Toggle -->
+                  <label class="flex items-center gap-1.5 p-1.5 rounded-lg bg-dark-900/90 border border-slate-700/70 text-xs font-semibold text-slate-300 hover:border-purple-500/60 cursor-pointer transition select-none">
+                    <input type="checkbox" id="layerToggleTransit" checked class="w-3.5 h-3.5 rounded border-slate-700 bg-dark-800 text-purple-500 focus:ring-0 focus:ring-offset-0">
+                    <i data-lucide="bus" class="w-3 h-3 text-purple-400 flex-shrink-0"></i>
+                    <span class="text-[11px] truncate">City Buses</span>
+                  </label>
+
+                  <!-- Healthcare & Emergency Filter Toggle -->
+                  <label class="flex items-center gap-1.5 p-1.5 rounded-lg bg-dark-900/90 border border-slate-700/70 text-xs font-semibold text-slate-300 hover:border-rose-500/60 cursor-pointer transition select-none">
+                    <input type="checkbox" id="layerToggleHealthcare" checked class="w-3.5 h-3.5 rounded border-slate-700 bg-dark-800 text-rose-500 focus:ring-0 focus:ring-offset-0">
+                    <i data-lucide="heart-pulse" class="w-3 h-3 text-rose-400 flex-shrink-0"></i>
+                    <span class="text-[11px] truncate">Hospitals</span>
                   </label>
                 </div>
               </div>
@@ -1376,6 +1507,572 @@
         </div>
         <div class="flex items-center gap-4 text-slate-400 font-mono text-[11px]">
           <span class="text-emerald-400">&bull; Live Synchronized Every 10s</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- PHASE D: MULTI-MODULE PREDICTIVE ANALYTICS & FORECASTING SECTION          -->
+    <!-- ========================================================================= -->
+    <section id="predictiveForecastSection" class="glass-panel p-6 rounded-2xl border border-slate-800 bg-dark-900/70 shadow-2xl relative overflow-hidden space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shadow-inner">
+            <i data-lucide="trending-up" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white tracking-tight">Predictive Analytics &amp; Multi-Module Forecasting</h2>
+            <p id="forecastSubtitle" class="text-xs text-slate-400">Hardware Sensor Forecast vs. Weather API &amp; Arterial Traffic Prediction</p>
+          </div>
+        </div>
+
+        <!-- Module, Horizon & Model Selectors -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Module Selector -->
+          <div class="inline-flex rounded-xl bg-dark-950/80 border border-slate-800 p-1">
+            <button id="forecastModTempBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow transition cursor-pointer">
+              Hardware Temp
+            </button>
+            <button id="forecastModTrafficBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+              Urban Traffic
+            </button>
+          </div>
+
+          <!-- Horizon Selector -->
+          <div class="inline-flex rounded-xl bg-dark-950/80 border border-slate-800 p-1">
+            <button type="button" data-forecast-horizon="1h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">+1h</button>
+            <button type="button" data-forecast-horizon="3h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">+3h</button>
+            <button type="button" data-forecast-horizon="6h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-violet-500 text-white shadow transition cursor-pointer">+6h</button>
+            <button type="button" data-forecast-horizon="24h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">+24h</button>
+          </div>
+
+          <!-- Model Selector -->
+          <select id="forecastModelSelect" aria-label="Forecasting Model" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-dark-950/80 text-slate-200 border border-slate-700 focus:border-sky-500 outline-none cursor-pointer">
+            <option value="ridge_ar">Seasonal-AR(6) Fourier Ridge</option>
+            <option value="holt_winters">Regime Holt-Winters Seasonal</option>
+            <option value="seasonal_naive">Regime-Matched Seasonal Naive</option>
+          </select>
+
+          <button id="forecastEvaluateBtn" type="button" title="Run Walk-Forward Evaluation & Update Metrics Registry" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-dark-800 text-slate-200 border border-slate-700 hover:border-violet-500 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i id="forecastEvalIcon" data-lucide="cpu" class="w-3.5 h-3.5 text-violet-400"></i>
+            <span>Re-evaluate</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Real-Time Streaming Nowcast & Proactive Incident Prediction Bar -->
+      <div class="p-4 rounded-xl bg-dark-950/60 border border-slate-800/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span id="rtStreamBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="rtStreamStatusText">SSE CONNECTING</span>
+            </span>
+            <span id="rtBufferInfo" class="text-[11px] font-mono text-slate-400">Buffer: 0 ticks • Source: --</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-lg bg-dark-900 border border-slate-800 p-0.5 text-[11px] font-mono">
+              <button id="rtModeLiveBtn" type="button" class="px-2.5 py-1 rounded-md bg-sky-500 text-white font-semibold cursor-pointer">Live Stream</button>
+              <button id="rtModeReplayBtn" type="button" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer">Dataset Replay</button>
+            </div>
+            <button type="button" data-rt-sim="heat_ramp" title="Simulate rising heat ramp (no hardware needed)" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/25 hover:bg-amber-500/20 cursor-pointer">+Heat Ramp</button>
+            <button type="button" data-rt-sim="traffic_jam" title="Simulate arterial congestion buildup" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 cursor-pointer">+Traffic Jam</button>
+            <button type="button" data-rt-sim="spike" title="Simulate sudden anomalous drift spike" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-violet-500/10 text-violet-300 border border-violet-500/25 hover:bg-violet-500/20 cursor-pointer">+Drift Spike</button>
+            <button type="button" data-rt-sim="reset" title="Reset simulated stream buffer" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-dark-800 text-slate-300 border border-slate-700 hover:text-white cursor-pointer">Reset</button>
+          </div>
+        </div>
+
+        <!-- 4 Real-Time Streaming KPI Tiles -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Real-Time +15m Nowcast</div>
+            <div id="rtNowcast15mVal" class="text-base font-bold font-mono text-sky-400 mt-0.5">--</div>
+            <div id="rtNowcast60mSub" class="text-[10px] font-mono text-slate-400 mt-0.5">+60m: --</div>
+          </div>
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Live Trend Slope</div>
+            <div id="rtTrendSlopeVal" class="text-base font-bold font-mono text-white mt-0.5">--</div>
+            <div id="rtTrendDirSub" class="text-[10px] font-mono text-slate-400 mt-0.5">Direction: --</div>
+          </div>
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Live Prediction Drift</div>
+            <div id="rtDriftVal" class="text-base font-bold font-mono text-amber-400 mt-0.5">--</div>
+            <div id="rtDriftMaeSub" class="text-[10px] font-mono text-slate-400 mt-0.5">Rolling MAE: --</div>
+          </div>
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Discovered Peak Window</div>
+            <div id="rtPeakWindowVal" class="text-sm font-bold font-mono text-emerald-400 mt-1">--</div>
+            <div id="rtPeakSub" class="text-[10px] font-mono text-slate-400 mt-0.5">Recurring diurnal pattern</div>
+          </div>
+        </div>
+
+        <!-- Proactive Incident Prediction & Recommended Mitigations -->
+        <div id="rtIncidentsContainer" class="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-emerald-300">
+            <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+            <span>All monitored thresholds nominal — no upcoming incident breaches predicted.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Grid: Forecast Chart (Left 7 cols) + Evaluation & Experiment Registry (Right 5 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Forecast Chart Card -->
+        <div class="lg:col-span-7 p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 flex flex-col justify-between space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span id="forecastChartTitle" class="text-xs font-bold uppercase tracking-wider text-sky-400">Temperature Forecast vs. Weather API</span>
+              <div id="forecastChartDesc" class="text-[11px] text-slate-400">Last 24h observed + future horizon prediction with confidence band</div>
+            </div>
+            <span id="forecastNextHeadline" class="px-2.5 py-1 rounded-lg bg-violet-500/10 border border-violet-500/30 text-violet-300 font-mono text-xs font-bold">
+              Next Horizon: --
+            </span>
+          </div>
+          <div class="relative w-full h-64">
+            <canvas id="forecastComparisonCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Recorded Dataset, Model & Evaluation Metrics Card -->
+        <div class="lg:col-span-5 p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 flex flex-col justify-between space-y-4">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                Recorded Experiment Metrics
+              </span>
+              <span id="forecastEvalTimestamp" class="text-[10px] font-mono text-slate-400">Walk-forward 80/20</span>
+            </div>
+
+            <!-- Metadata Summary -->
+            <div class="p-3 rounded-lg bg-dark-900/80 border border-slate-800 space-y-1.5 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Dataset:</span>
+                <span id="forecastMetaDataset" class="text-slate-200 font-medium text-right truncate max-w-[240px]">--</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Provenance:</span>
+                <span id="forecastMetaProvenance" class="text-sky-300 font-mono text-[11px] text-right truncate max-w-[240px]">--</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Samples / Split:</span>
+                <span id="forecastMetaSamples" class="text-slate-200 font-mono text-[11px] text-right">--</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Model &amp; Horizon:</span>
+                <span id="forecastMetaModelHorizon" class="text-violet-300 font-semibold text-right">--</span>
+              </div>
+            </div>
+
+            <!-- Primary Model Metrics Grid -->
+            <div class="grid grid-cols-4 gap-2">
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">MAE</div>
+                <div id="forecastMetricMae" class="text-sm font-bold font-mono text-white mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">RMSE</div>
+                <div id="forecastMetricRmse" class="text-sm font-bold font-mono text-sky-400 mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">MAPE</div>
+                <div id="forecastMetricMape" class="text-sm font-bold font-mono text-amber-400 mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">R²</div>
+                <div id="forecastMetricR2" class="text-sm font-bold font-mono text-emerald-400 mt-0.5">--</div>
+              </div>
+            </div>
+
+            <!-- Weather API Comparison Box (shown for Temperature module) -->
+            <div id="forecastApiCompareBox" class="p-3 rounded-lg bg-sky-500/5 border border-sky-500/20 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-sky-300">Weather API Forecast Comparison</span>
+                <span id="forecastBiasBadge" class="font-mono text-[11px] font-bold text-amber-300">Bias: --</span>
+              </div>
+              <div id="forecastApiCompareMetrics" class="text-[11px] text-slate-300 font-mono">
+                Open-Meteo Baseline: MAE -- | RMSE -- | MAPE --%
+              </div>
+            </div>
+          </div>
+
+          <!-- Comparison Table Link / Note -->
+          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-800/80">
+            <span>Registry: <code class="text-slate-300">data/forecast_registry.json</code></span>
+            <span id="forecastTestCountLabel" class="font-mono text-slate-400">Test pts: --</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========================================================================= -->
+    <!-- PHASE B: FOG-BASED SMART PARKING & LATENCY BENCHMARK SECTION              -->
+    <!-- ========================================================================= -->
+    <section id="smartParkingSection" class="glass-panel p-6 rounded-2xl border border-slate-800 bg-dark-900/70 shadow-2xl relative overflow-hidden space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-sky-500/15 border border-sky-500/30 flex items-center justify-center text-sky-400 shadow-inner">
+            <i data-lucide="car" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-lg font-bold text-white tracking-tight">Fog-Based Smart Parking &amp; Latency Benchmark</h2>
+              <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+                <span id="parkingStreamStatusText">FOG SSE LIVE</span>
+              </span>
+            </div>
+            <p class="text-xs text-slate-400">HW-201 IR Bay Occupancy over MQTT/Fog vs. Cloud MQTT (HiveMQ) + Firebase RTDB Latency</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="parkingTotalsBadge" class="px-3 py-1.5 rounded-xl text-xs font-mono font-bold bg-dark-950/80 text-emerald-300 border border-slate-800">
+            Available: -- / -- Bays
+          </span>
+          <button id="parkingSimulateBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 hover:bg-emerald-500/25 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="zap" class="w-3.5 h-3.5"></i>
+            <span>Simulate Car Event</span>
+          </button>
+          <button id="parkingBenchmarkBtn" type="button" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-sky-500/20 text-sky-300 border border-sky-500/40 hover:bg-sky-500/30 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i id="parkingBenchIcon" data-lucide="gauge" class="w-3.5 h-3.5"></i>
+            <span>Run Latency Benchmark</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left 7 cols: Live Anand Parking Lots & Clickable Bay Grids -->
+        <div class="lg:col-span-7 space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-400">
+            <span>Anand Parking Locations (Click any bay tile to toggle IR occupancy)</span>
+            <span id="parkingLastFogMs" class="font-mono text-sky-400">Last Fog Hop: -- ms</span>
+          </div>
+          <div id="parkingLotsGrid" class="grid grid-cols-1 gap-3">
+            <!-- Populated dynamically by weather-dashboard.js -->
+          </div>
+        </div>
+
+        <!-- Right 5 cols: Fog vs. Cloud MQTT+Firebase Latency Benchmark -->
+        <div class="lg:col-span-5 p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 flex flex-col justify-between space-y-4">
+          <div class="space-y-3">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-sky-400">Fog vs. Cloud Latency Comparison</span>
+              <span id="parkingSpeedupBadge" class="px-2 py-0.5 rounded-full text-[11px] font-mono font-bold bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                Speedup: --
+              </span>
+            </div>
+
+            <div class="grid grid-cols-2 gap-2.5 text-xs">
+              <div class="p-3 rounded-lg bg-dark-900/90 border border-emerald-500/30">
+                <div class="text-[10px] font-semibold uppercase text-emerald-400">Local Fog Fast Path</div>
+                <div id="parkingFogMeanVal" class="text-lg font-bold font-mono text-white mt-0.5">-- ms</div>
+                <div id="parkingFogStatsSub" class="text-[10px] font-mono text-slate-400 mt-0.5">p50: -- | p95: --</div>
+              </div>
+              <div class="p-3 rounded-lg bg-dark-900/90 border border-rose-500/30">
+                <div class="text-[10px] font-semibold uppercase text-rose-400">Cloud MQTT + Firebase</div>
+                <div id="parkingCloudMeanVal" class="text-lg font-bold font-mono text-white mt-0.5">-- ms</div>
+                <div id="parkingCloudStatsSub" class="text-[10px] font-mono text-slate-400 mt-0.5">p50: -- | p95: --</div>
+              </div>
+            </div>
+
+            <div class="relative w-full h-44">
+              <canvas id="parkingLatencyChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-800/80 font-mono">
+            <span id="parkingBenchModeLabel">Mode: Ready to benchmark</span>
+            <span id="parkingBenchReductionLabel">Saved: --</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SECTION 8: PHASE C FOG AI SECURITY (CLUSTERING + ACO) ================= -->
+    <section id="fogSecuritySection" class="glass-panel rounded-2xl p-6 space-y-5 border border-rose-500/20">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-rose-400"></i>
+            Fog-Layer AI Security &amp; Malicious-Node Detection (Clustering + ACO)
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+              <span id="securityStreamStatusText">ACO GUARD</span>
+            </span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            ACO feature selection + K-Means clustering inspects Edge packets before Cloud sync, quarantining spoofed, flooding, GPS-teleported, and frozen nodes
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-attack-preset="sensor_spoof" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 hover:text-white transition cursor-pointer">
+            Spoof Spike
+          </button>
+          <button type="button" data-attack-preset="packet_flood" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 hover:text-white transition cursor-pointer">
+            Flood DoS
+          </button>
+          <button type="button" data-attack-preset="gps_teleport" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 hover:text-white transition cursor-pointer">
+            GPS Teleport
+          </button>
+          <button type="button" data-attack-preset="stuck_fault" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 hover:text-white transition cursor-pointer">
+            Stuck Sensor
+          </button>
+          <button id="securityAcoTrainBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/40 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i id="securityAcoIcon" data-lucide="cpu" class="w-3.5 h-3.5"></i> Run ACO Re-Train
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-slate-800">
+          <div class="text-[10px] uppercase font-bold text-slate-400">Trusted / Monitored</div>
+          <div id="secKpiMonitored" class="text-lg font-bold font-mono text-emerald-300 mt-0.5">0 / 0</div>
+          <div class="text-[10px] text-slate-500 font-mono">Live Fog Node Registry</div>
+        </div>
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-rose-500/25">
+          <div class="text-[10px] uppercase font-bold text-rose-400">Quarantined Nodes</div>
+          <div id="secKpiQuarantined" class="text-lg font-bold font-mono text-rose-300 mt-0.5">0</div>
+          <div id="secKpiSuspect" class="text-[10px] text-slate-400 font-mono">Suspect: 0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-amber-500/25">
+          <div class="text-[10px] uppercase font-bold text-amber-400">Cloud Packets Blocked</div>
+          <div id="secKpiBlocked" class="text-lg font-bold font-mono text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400 font-mono">Containment at Fog Gate</div>
+        </div>
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-sky-500/25">
+          <div class="text-[10px] uppercase font-bold text-sky-400">ACO + KMeans F1 / FPR</div>
+          <div id="secKpiAcoF1" class="text-lg font-bold font-mono text-sky-300 mt-0.5">--%</div>
+          <div id="secKpiFprGain" class="text-[10px] text-emerald-400 font-mono">FPR Reduction: --%</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 7 cols: Node Trust Ledger & Recent Incidents -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Node Trust Ledger</h3>
+              <span class="text-[11px] font-mono text-slate-400">Quarantine Threshold: Trust &lt; 40</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th class="py-2 pr-2">Node</th>
+                    <th class="py-2 pr-2">Trust Score</th>
+                    <th class="py-2 pr-2">State</th>
+                    <th class="py-2 pr-2">Attack / Blocked</th>
+                    <th class="py-2 text-right">Control</th>
+                  </tr>
+                </thead>
+                <tbody id="secTrustTableBody" class="divide-y divide-slate-800/60 font-mono text-[11px]">
+                  <tr>
+                    <td colspan="5" class="py-4 text-center text-slate-500">
+                      No nodes evaluated yet — click <b>Simulate ESP+GPS</b> or an attack button above.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Recent Fog Security Incidents</h3>
+              <span id="secIncidentsCount" class="text-[11px] font-mono text-slate-400">0 Events</span>
+            </div>
+            <div id="secIncidentsFeed" class="space-y-1.5 max-h-44 overflow-y-auto text-[11px] font-mono text-slate-400">
+              <div class="text-slate-500">Clean telemetry — zero malicious incidents recorded.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 cols: ACO Feature Weights & Detection Benchmark Charts -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">ACO Feature Importance (Pheromones)</span>
+              <span id="secSelectedFeatCount" class="text-[10px] font-mono text-slate-400">Top 5 Selected</span>
+            </div>
+            <div class="relative w-full h-44">
+              <canvas id="secAcoWeightsChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-sky-400">ACO+KMeans vs. Raw Thresholds</span>
+              <span id="secEvalLatencyBadge" class="text-[10px] font-mono text-emerald-300">Eval: -- ms</span>
+            </div>
+            <div class="relative w-full h-44">
+              <canvas id="secMetricsCompareChartCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SECTION 9: LIVE VEHICLE & PUBLIC TRANSIT GPS TRACKING (PHASE E) ================= -->
+    <section id="transitTrackingSection" class="glass-panel rounded-2xl p-6 space-y-5 border border-purple-500/20">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="bus" class="w-5 h-5 text-purple-400"></i>
+            Live Vehicle &amp; Public Transit GPS Tracking (Anand City Bus Fleet)
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 text-purple-300 border border-purple-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-purple-400 animate-pulse"></span>
+              <span id="transitStreamStatusText">BUS SSE LIVE</span>
+            </span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Real-time MQTT/HTTP vehicle GPS ingestion (<span class="font-mono text-slate-300">smartcity/vehicles/+/gps</span>), Haversine Next-Stop ETAs, heading &amp; live route map tracking
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <span id="transitTotalsBadge" class="px-2.5 py-1 rounded-lg text-xs font-mono font-bold bg-purple-500/10 text-purple-300 border border-purple-500/30">
+            Active: 3 Buses &bull; Avg -- km/h
+          </span>
+          <button id="transitStepBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="step-forward" class="w-3.5 h-3.5"></i> Step Fleet GPS
+          </button>
+          <button id="transitAutoToggleBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/40 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="play-circle" class="w-3.5 h-3.5"></i> <span id="transitAutoToggleText">Start Live Auto-Track</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Citizen Bus Stop / Location ETA Estimator & Simulation Scenarios -->
+      <div class="p-4 rounded-xl bg-dark-950/60 border border-purple-500/25 space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+          <div>
+            <h3 class="text-sm font-bold text-white flex items-center gap-2">
+              <i data-lucide="map-pin" class="w-4 h-4 text-sky-400"></i>
+              Citizen Arrival ETA &amp; Traffic Simulation Controls
+            </h3>
+            <p class="text-[11px] text-slate-400">Select any Anand bus stop (or click a location on the map) to compute remaining route distance &amp; traffic-aware bus arrival ETA</p>
+          </div>
+          <span id="transitEtaAccuracyBadge" class="px-2.5 py-1 rounded-lg text-[11px] font-mono bg-emerald-500/10 text-emerald-300 border border-emerald-500/25">
+            Simulated ETA Accuracy: Waiting for stop crossing...
+          </span>
+        </div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-3 items-center">
+          <div class="lg:col-span-5 flex flex-wrap items-center gap-2">
+            <select id="citizenStopSelect" class="flex-1 min-w-[200px] bg-dark-900 border border-slate-700 text-xs text-slate-200 rounded-lg px-2.5 py-2 focus:border-sky-500 focus:outline-none">
+              <option value="R1:4">R1 • V.V. Nagar Mota Bazaar</option>
+            </select>
+            <button id="citizenPickLocationBtn" type="button" class="px-2.5 py-2 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/35 hover:bg-sky-500/25 hover:text-white transition cursor-pointer">
+              Pick on Map
+            </button>
+            <button id="citizenClearPinBtn" type="button" class="hidden px-2 py-2 rounded-lg text-xs font-semibold bg-dark-800 text-slate-400 border border-slate-700 hover:text-white transition cursor-pointer">
+              Clear
+            </button>
+          </div>
+
+          <div class="lg:col-span-7 flex flex-wrap items-center lg:justify-end gap-2">
+            <span class="text-[11px] font-semibold text-slate-400 mr-1">Simulation Scenario:</span>
+            <button type="button" data-transit-scenario="normal" class="transit-scenario-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer">
+              Normal Flow (1.0x)
+            </button>
+            <button type="button" data-transit-scenario="rush_hour" class="transit-scenario-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-amber-500/50 hover:text-white cursor-pointer">
+              Rush Hour (0.55x)
+            </button>
+            <button type="button" data-transit-scenario="delay_incident" class="transit-scenario-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-rose-500/50 hover:text-white cursor-pointer">
+              Breakdown Hold (BUS-102)
+            </button>
+          </div>
+        </div>
+
+        <div id="citizenEtaSummary" class="text-xs font-mono text-sky-300 bg-dark-900/80 border border-slate-800 rounded-lg px-3 py-2">
+          Target Stop: Loading arriving buses...
+        </div>
+
+        <div id="citizenEtaCards" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3"></div>
+      </div>
+
+      <div id="transitFleetGrid" class="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <div class="p-4 rounded-xl bg-dark-950/60 border border-slate-800 text-xs text-slate-400">
+          Loading Anand bus fleet GPS positions...
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= SECTION 10: HEALTHCARE SERVICES & EMERGENCY DIRECTORY (PHASE F) ================= -->
+    <section id="healthcareEmergencySection" class="glass-panel rounded-2xl p-6 space-y-5 border border-rose-500/20">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="heart-pulse" class="w-5 h-5 text-rose-400"></i>
+            Healthcare Services &amp; Emergency Response Directory
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-500/15 text-rose-300 border border-rose-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+              <span id="healthSourceBadge">OVERPASS REALTIME</span>
+            </span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Live nearby Hospitals, 24x7 Trauma Centers, Police &amp; Fire Stations for 3 real places (plus active searched city) with Ambulance ETA &amp; SOS helplines
+          </p>
+        </div>
+
+        <!-- 3 Preset Places Switcher + Sync Active Map Location + SOS Dispatch -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-health-place="anand_center" class="health-place-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 cursor-pointer">
+            Anand City Center
+          </button>
+          <button type="button" data-health-place="vv_nagar_karamsad" class="health-place-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-rose-500/50 hover:text-white cursor-pointer">
+            V.V. Nagar – Karamsad
+          </button>
+          <button type="button" data-health-place="vadodara_central" class="health-place-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-rose-500/50 hover:text-white cursor-pointer">
+            Vadodara Central (SSG)
+          </button>
+          <button id="healthRefreshBtn" type="button" title="Force fresh live Overpass query" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-sky-300 border border-slate-700 hover:border-sky-500 transition flex items-center gap-1 cursor-pointer">
+            <i id="healthRefreshIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Sync Live
+          </button>
+          <button id="healthPreviewSosBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-600/30 text-rose-200 border border-rose-500/50 hover:bg-rose-600/50 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="siren" class="w-3.5 h-3.5"></i> Preview 108 Dispatch
+          </button>
+        </div>
+      </div>
+
+      <!-- Cross-Module Hazard Readiness Banner (Triggered automatically on MQ2 Gas Alert or Dispatch Preview) -->
+      <div id="healthHazardBanner" class="hidden p-3 rounded-xl bg-rose-500/15 border border-rose-500/40 text-xs text-rose-200 flex flex-wrap items-center justify-between gap-2"></div>
+
+      <!-- Emergency Services Helplines Command Strip -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-rose-300">24x7 Emergency Services &amp; Rapid Helplines (Reference Directory)</h3>
+          <span id="healthActiveLocationLabel" class="text-[11px] font-mono text-slate-400">Location: Anand City Center</span>
+        </div>
+        <div id="healthHelplinesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+      </div>
+
+      <!-- Filter Tabs & Counts -->
+      <div class="flex flex-wrap items-center justify-between gap-3 pt-1">
+        <div class="flex items-center gap-2 bg-dark-950/70 p-1 rounded-xl border border-slate-800">
+          <button type="button" data-health-filter="hospitals" class="health-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 cursor-pointer">
+            Hospitals &amp; Clinics (<span id="healthCountAll">0</span>)
+          </button>
+          <button type="button" data-health-filter="emergency24x7" class="health-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">
+            24x7 Trauma (<span id="healthCountTrauma">0</span>)
+          </button>
+          <button type="button" data-health-filter="responders" class="health-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer">
+            Police &amp; Fire (<span id="healthCountResponders">0</span>)
+          </button>
+        </div>
+        <span id="healthNearestSummary" class="text-xs font-mono text-emerald-300">
+          Nearest 24x7 Hospital: Scanning...
+        </span>
+      </div>
+
+      <!-- Sorted Facilities Grid -->
+      <div id="healthcareFacilitiesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="p-4 rounded-xl bg-dark-950/60 border border-slate-800 text-xs text-slate-400">
+          Querying nearby hospitals in real time...
         </div>
       </div>
     </section>

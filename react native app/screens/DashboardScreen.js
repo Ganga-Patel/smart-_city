@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useEffect } from 'react';
+import React, { useMemo, useRef, useEffect, useState } from 'react';
 import { ScrollView, View, Text, StyleSheet, RefreshControl, TouchableOpacity } from 'react-native';
 import { MaterialCommunityIcons } from '@expo/vector-icons';
 import WeatherCard from '../components/WeatherCard';
@@ -7,6 +7,7 @@ import TrafficCard from '../components/TrafficCard';
 import UrbanLiveMap from '../components/UrbanLiveMap';
 import TwelveHourAnalysisGraph from '../components/TwelveHourAnalysisGraph';
 import { DarkTheme } from '../constants/Colors';
+import { fetchNearbyHealthcare } from '../services/api';
 
 export default function DashboardScreen({
   telemetry,
@@ -21,6 +22,19 @@ export default function DashboardScreen({
   isDark = true
 }) {
   const scrollViewRef = useRef(null);
+  const [healthcareData, setHealthcareData] = useState(null);
+
+  useEffect(() => {
+    let mounted = true;
+    fetchNearbyHealthcare({ placeId: 'anand_center' })
+      .then((res) => {
+        if (mounted && res?.success) setHealthcareData(res);
+      })
+      .catch(() => {});
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   // Reset scroll position to top whenever activeMode changes or tab is pressed
   useEffect(() => {
@@ -203,9 +217,24 @@ export default function DashboardScreen({
             location={telemetry?.location || 'Anand, Gujarat, India'}
             traffic={telemetry?.traffic}
             telemetry={telemetry}
+            liveNodes={telemetry?.liveNodes?.nodes || []}
+            parkingLots={telemetry?.parkingLots?.lots || []}
+            transitVehicles={telemetry?.transitFleet?.vehicles || []}
+            transitRoutes={telemetry?.transitFleet?.routes || []}
+            hospitals={healthcareData?.hospitals || []}
             theme={theme}
             isDark={isDark}
           />
+          {healthcareData?.nearestEmergency?.hospital && (
+            <View style={{ backgroundColor: theme.card, borderColor: 'rgba(244,63,94,0.35)', borderWidth: 1, borderRadius: 14, padding: 12, marginTop: 8 }}>
+              <Text style={{ color: '#fb7185', fontWeight: '700', fontSize: 12 }}>
+                Emergency & Healthcare (108 Ambulance • 112 ERSS • 101 Fire)
+              </Text>
+              <Text style={{ color: theme.text.primary, fontSize: 12, marginTop: 4 }}>
+                Nearest: {healthcareData.nearestEmergency.hospital.name} ({healthcareData.nearestEmergency.hospital.distanceKm} km • ~{healthcareData.nearestEmergency.hospital.ambulanceEtaMin} min)
+              </Text>
+            </View>
+          )}
         </View>
       )}
 

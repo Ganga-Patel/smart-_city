@@ -161,6 +161,18 @@ export function parseUnifiedPayload(raw) {
     // Solar & Lunar Ephemeris
     astronomy: astronomy,
 
+    // Live ESP IoT + GPS Nodes (Phase A)
+    liveNodes: raw.liveNodes || { nodes: [], count: 0, onlineCount: 0, fogQueueDepth: 0 },
+
+    // Live Smart Parking Availability (Phase B)
+    parkingLots: raw.parkingLots || { lots: [], totals: { availableSlots: 0, totalSlots: 0 } },
+
+    // Fog AI Security Status (Phase C)
+    securityStatus: raw.securityStatus || null,
+
+    // Live Public Transit / Bus GPS Fleet (Phase E)
+    transitFleet: raw.transitFleet || { routes: [], vehicles: [], totals: { activeBuses: 0 } },
+
     // Metadata
     location: raw.location || 'Anand, Gujarat, India',
     timestamp: Date.now(),
@@ -203,4 +215,122 @@ export function startUnifiedPolling(onDataCallback, onConnectionCallback, interv
     isMounted = false;
     if (timerId) clearTimeout(timerId);
   };
+}
+
+/**
+ * Fetch multi-module predictive analytics & forecast payload (Phase D)
+ */
+export async function fetchForecastData(module = 'temperature', horizon = '6h', model = 'ridge_ar') {
+  const targetBase = (activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const url = `${targetBase}/api/forecast?module=${encodeURIComponent(module)}&horizon=${encodeURIComponent(horizon)}&model=${encodeURIComponent(model)}`;
+
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 6000);
+  try {
+    const res = await fetch(url, {
+      method: 'GET',
+      headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' },
+      signal: controller.signal
+    });
+    clearTimeout(timeoutId);
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
+    return await res.json();
+  } catch (err) {
+    clearTimeout(timeoutId);
+    throw err;
+  }
+}
+
+/**
+ * Fetch live ESP IoT + GPS nodes from /api/nodes/live (Phase A)
+ */
+export async function fetchLiveNodes(overrideUrl = null) {
+  const targetBase = (overrideUrl || activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const res = await fetch(`${targetBase}/api/nodes/live`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+/**
+ * Fetch live Smart Parking availability & Fog latency summary (Phase B)
+ */
+export async function fetchParkingLots(overrideUrl = null) {
+  const targetBase = (overrideUrl || activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const res = await fetch(`${targetBase}/api/parking/lots`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+/**
+ * Fetch Fog AI Security & Trust Status (Phase C)
+ */
+export async function fetchSecurityStatus(overrideUrl = null) {
+  const targetBase = (overrideUrl || activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const res = await fetch(`${targetBase}/api/security/status`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+/**
+ * Fetch Live Public Transit / Bus GPS Positions (Phase E)
+ */
+export async function fetchTransitFleet(overrideUrl = null) {
+  const targetBase = (overrideUrl || activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const res = await fetch(`${targetBase}/api/transit/vehicles`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+/**
+ * Query Citizen Stop-Level Bus Arrival ETA (Phase E)
+ */
+export async function fetchCitizenBusEta({ stopKey, stopName, lat, lon } = {}, overrideUrl = null) {
+  const targetBase = (overrideUrl || activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const params = new URLSearchParams();
+  if (stopKey) params.set('stopKey', stopKey);
+  if (stopName) params.set('stopName', stopName);
+  if (typeof lat === 'number' && typeof lon === 'number') {
+    params.set('lat', String(lat));
+    params.set('lon', String(lon));
+  }
+  const qs = params.toString();
+  const res = await fetch(`${targetBase}/api/transit/eta${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+/**
+ * Fetch Nearby Hospitals & Emergency Services (Phase F)
+ */
+export async function fetchNearbyHealthcare({ placeId, lat, lon, radiusKm = 6 } = {}, overrideUrl = null) {
+  const targetBase = (overrideUrl || activeBaseUrl || API_CONFIG.lanUrl).replace(/\/+$/, '');
+  const params = new URLSearchParams();
+  if (placeId) params.set('placeId', placeId);
+  if (typeof lat === 'number' && typeof lon === 'number') {
+    params.set('lat', String(lat));
+    params.set('lon', String(lon));
+  }
+  if (radiusKm) params.set('radiusKm', String(radiusKm));
+  const qs = params.toString();
+  const res = await fetch(`${targetBase}/api/healthcare/nearby${qs ? `?${qs}` : ''}`, {
+    method: 'GET',
+    headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+  });
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
 }

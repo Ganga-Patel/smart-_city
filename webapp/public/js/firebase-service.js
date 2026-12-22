@@ -82,13 +82,13 @@ export class FirebaseService {
         normalized.rainDetected = (normalized.rainRaw === 0);
       }
 
-      // MQ2 Gas sensor
+      // MQ2 Gas sensor (active LOW: 0 = gas detected / 480 PPM, 1 = normal / 120 PPM)
       if (raw.MQ2) {
         const val = parseInt(raw.MQ2.value);
-        normalized.gasRaw = isNaN(val) ? 0 : val;
-        // If digital 0/1, convert to representative PPM scale
-        normalized.gasPpm = normalized.gasRaw <= 1 ? (normalized.gasRaw === 1 ? 480 : 120) : normalized.gasRaw;
-        normalized.gasAlert = normalized.gasPpm >= 300 || normalized.gasRaw === 1;
+        normalized.gasRaw = isNaN(val) ? 1 : val;
+        // If digital 0/1, convert to representative PPM scale (active LOW)
+        normalized.gasPpm = normalized.gasRaw <= 1 ? (normalized.gasRaw === 0 ? 480 : 120) : normalized.gasRaw;
+        normalized.gasAlert = normalized.gasPpm >= 300 || normalized.gasRaw === 0;
       }
 
       // PIR Motion & IR Obstacle if present

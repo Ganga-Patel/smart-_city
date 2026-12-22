@@ -14,6 +14,13 @@
 const fs = require('fs');
 const path = require('path');
 const mapplsTrafficService = require('./mappls-traffic-service');
+const olaMapsTrafficService = require('./ola-maps-traffic-service');
+const forecastingService = require('./forecasting-service');
+const realtimePredictiveService = require('./realtime-predictive-service');
+const fogGatewayService = require('./fog-gateway-service');
+const parkingFogService = require('./parking-fog-service');
+const fogSecurityService = require('./fog-security-service');
+const transitTrackingService = require('./transit-tracking-service');
 
 // Fixed Location Requirement: Anand, Gujarat, India ONLY
 const FIXED_LOCATION = 'Anand, Gujarat, India';
@@ -28,7 +35,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 function readConfigFromTextFiles() {
   let firebaseApiKey = 'AIzaSyC6BVnaEqgXYZK2MdRDxSK0lXiLWa7zDDc';
   let firebaseDbUrl = 'https://smartcity-61fad-default-rtdb.firebaseio.com';
-  let weatherApiKey = 'ec4f42c4481e2da61e4656ae48c1cd24';
+  let weatherApiKey = process.env.WEATHERSTACK_API_KEY || '';
   let airApiUrl = 'http://api.waqi.info/feed/anand/?token=demo';
   let trafficApiKey = '';
   let trafficApiUrl = 'https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=YOUR_API_KEY&point=22.5645,72.9289';
@@ -110,48 +117,49 @@ async function fetchAnandExternalData(config) {
   }
 
   // 1. Try Weatherstack if API key present
-  const weatherstackUrl = `http://api.weatherstack.com/current?access_key=${config.weatherApiKey}&query=${encodeURIComponent(FIXED_CITY_QUERY)}`;
-  try {
-    const controller = new AbortController();
-    const timeout = setTimeout(() => controller.abort(), 5000);
-    const res = await fetch(weatherstackUrl, { signal: controller.signal });
-    clearTimeout(timeout);
+  if (config.weatherApiKey) {
+    const weatherstackUrl = `http://api.weatherstack.com/current?access_key=${config.weatherApiKey}&query=${encodeURIComponent(FIXED_CITY_QUERY)}`;
+    try {
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 5000);
+      const res = await fetch(weatherstackUrl, { signal: controller.signal });
+      clearTimeout(timeout);
 
-    if (res.ok) {
-      const data = await res.json();
-      if (data && data.success !== false && !data.error && data.current) {
-        const current = data.current || {};
-        const air = current.air_quality || {};
+      if (res.ok) {
+        const data = await res.json();
+        if (data && data.success !== false && !data.error && data.current) {
+          const current = data.current || {};
+          const air = current.air_quality || {};
 
-        const pm25Val = parseFloat(air.pm2_5) || 17.9;
-        const pm10Val = parseFloat(air.pm10) || 39.1;
-        let aqiScore = Math.round(pm25Val * 2.4);
-        if (aqiScore < 20) aqiScore = 42;
+          const pm25Val = parseFloat(air.pm2_5) || 17.9;
+          const pm10Val = parseFloat(air.pm10) || 39.1;
+          let aqiScore = Math.round(pm25Val * 2.4);
+          if (aqiScore < 20) aqiScore = 42;
 
-        let aqiStatus = 'Good';
-        if (aqiScore > 150) aqiStatus = 'Unhealthy';
-        else if (aqiScore > 100) aqiStatus = 'Unhealthy for Sensitive Groups';
-        else if (aqiScore > 50) aqiStatus = 'Moderate';
+          let aqiStatus = 'Good';
+          if (aqiScore > 150) aqiStatus = 'Unhealthy';
+          else if (aqiScore > 100) aqiStatus = 'Unhealthy for Sensitive Groups';
+          else if (aqiScore > 50) aqiStatus = 'Moderate';
 
-        const precipMm = parseFloat(current.precip) || 0.0;
-        const rainProb = precipMm > 0 ? 95 : 15;
-        const rainStatusText = precipMm > 0 ? `${precipMm.toFixed(1)} mm (Active Rain)` : '0.0 mm (No Active Rain)';
+          const precipMm = parseFloat(current.precip) || 0.0;
+          const rainProb = precipMm > 0 ? 95 : 15;
+          const rainStatusText = precipMm > 0 ? `${precipMm.toFixed(1)} mm (Active Rain)` : '0.0 mm (No Active Rain)';
 
-        const result = {
-          weather: {
-            location: FIXED_LOCATION,
-            temperature: typeof current.temperature === 'number' ? current.temperature : 28.5,
-            feelsLike: typeof current.feelslike === 'number' ? current.feelslike : 31,
-            condition: (current.weather_descriptions && current.weather_descriptions[0]?.trim()) || 'Partly Cloudy',
-            icon: (current.weather_icons && current.weather_icons[0]) || 'https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0002_sunny_intervals.png',
-            windSpeed: typeof current.wind_speed === 'number' ? current.wind_speed : 16,
-            windDirection: current.wind_dir || 'W',
-            windDegree: typeof current.wind_degree === 'number' ? current.wind_degree : 266,
-            pressure: typeof current.pressure === 'number' ? current.pressure : 1011,
-            humidity: typeof current.humidity === 'number' ? current.humidity : 65,
-            uvIndex: current.uv_index ?? 4,
-            visibility: current.visibility ?? 10,
-            cloudCover: current.cloudcover ?? 39,
+          const result = {
+            weather: {
+              location: FIXED_LOCATION,
+              temperature: typeof current.temperature === 'number' ? current.temperature : 28.5,
+              feelsLike: typeof current.feelslike === 'number' ? current.feelslike : 31,
+              condition: (current.weather_descriptions && current.weather_descriptions[0]?.trim()) || 'Partly Cloudy',
+              icon: (current.weather_icons && current.weather_icons[0]) || 'https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0002_sunny_intervals.png',
+              windSpeed: typeof current.wind_speed === 'number' ? current.wind_speed : 16,
+              windDirection: current.wind_dir || 'W',
+              windDegree: typeof current.wind_degree === 'number' ? current.wind_degree : 266,
+              pressure: typeof current.pressure === 'number' ? current.pressure : 1011,
+              humidity: typeof current.humidity === 'number' ? current.humidity : 65,
+              uvIndex: current.uv_index ?? 4,
+              visibility: current.visibility ?? 10,
+              cloudCover: current.cloudcover ?? 39,
             precipitation: precipMm,
             rain: precipMm,
             rainProbability: rainProb,
@@ -174,8 +182,9 @@ async function fetchAnandExternalData(config) {
         return result;
       }
     }
-  } catch (err) {
-    console.warn('[ExternalData] Weatherstack attempt:', err.message);
+    } catch (err) {
+      console.warn('[ExternalData] Weatherstack attempt:', err.message);
+    }
   }
 
   // 2. High-precision live Open-Meteo Weather & Air Quality API for Anand, Gujarat
@@ -486,6 +495,7 @@ async function fetchFirebaseSensorData(db, firebaseDbUrl) {
     humidity: 47.0,
     rain: { value: 1, isRaining: false, status: 'Clear & Dry' },
     gas: { value: 1, isAlert: false, status: 'Normal' },
+    isLive: false,
     timestamp: Date.now()
   };
 }
@@ -512,6 +522,7 @@ function normalizeFirebaseData(raw) {
       isAlert: mq2Raw === 0, // MQ2 digital DO drops LOW on alert
       status: mq2Raw === 0 ? 'Elevated Gas Detected' : 'Safe / Normal'
     },
+    isLive: Boolean(raw && (raw.smartcity || raw.sensor)),
     timestamp: Date.now()
   };
 }
@@ -524,7 +535,10 @@ function normalizeFirebaseData(raw) {
 async function fetchAnandTrafficData(config) {
   const ANAND_LAT = 22.5645;
   const ANAND_LON = 72.9289;
-  return await mapplsTrafficService.fetchTrafficForLocation(ANAND_LAT, ANAND_LON, FIXED_LOCATION);
+  const activeService = olaMapsTrafficService.isOlaActive()
+    ? olaMapsTrafficService
+    : mapplsTrafficService;
+  return await activeService.fetchTrafficForLocation(ANAND_LAT, ANAND_LON, FIXED_LOCATION);
 }
 
 /**
@@ -545,7 +559,10 @@ async function getUnifiedDashboardData(db) {
     fetchAnandTrafficData(config)
   ]);
 
-  return {
+  // Persist live hardware sample for historical forecasting
+  forecastingService.appendHardwareSample(firebaseSensor);
+
+  const unifiedPayload = {
     success: true,
     location: FIXED_LOCATION,
     timestamp: new Date().toISOString(),
@@ -553,8 +570,17 @@ async function getUnifiedDashboardData(db) {
     cityWeather: externalData.weather,
     airQuality: externalData.airQuality,
     astronomy: externalData.astronomy,
-    traffic: trafficData
+    traffic: trafficData,
+    liveNodes: fogGatewayService.getLiveNodes(),
+    parkingLots: parkingFogService.getLotsSummary(),
+    securityStatus: fogSecurityService.getSecurityStatus(),
+    transitFleet: transitTrackingService.getFleetSummary()
   };
+
+  // Feed real-time streaming predictive engine
+  realtimePredictiveService.ingestLiveSnapshot(unifiedPayload);
+
+  return unifiedPayload;
 }
 
 module.exports = {

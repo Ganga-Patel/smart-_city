@@ -30,6 +30,38 @@ class WeatherAirDashboard {
     this.rawMaxTempC = 33.0;
     
     this.pollutantChart = null;
+    this.forecastChart = null;
+    this.parkingLatencyChart = null;
+    this.parkingEventSource = null;
+    this.secAcoChart = null;
+    this.secMetricsChart = null;
+    this.securityEventSource = null;
+    this.transitEventSource = null;
+    this.latestTransitFleet = null;
+    this.healthcareState = {
+      placeId: 'anand_center',
+      lat: 22.5645,
+      lon: 72.9289,
+      name: 'Anand City Center',
+      filter: 'hospitals',
+      latestPayload: null
+    };
+    this.citizenTarget = { stopKey: 'R1:4', lat: null, lon: null };
+    this.isPickingCitizenLocation = false;
+    this.attackSimCycle = 0;
+    this.forecastRequestId = 0;
+    this.forecastState = {
+      module: localStorage.getItem('smartcity_forecast_module') || 'temperature',
+      horizon: localStorage.getItem('smartcity_forecast_horizon') || '6h',
+      model: localStorage.getItem('smartcity_forecast_model') || 'ridge_ar',
+      latestPayload: null
+    };
+    this.realtimeState = {
+      mode: localStorage.getItem('smartcity_rt_mode') || 'live',
+      eventSource: null,
+      fallbackTimer: null,
+      latestSummary: null
+    };
   }
 
   async init() {
@@ -39,7 +71,12 @@ class WeatherAirDashboard {
     this.bindRefreshBtn();
     this.bindNearestLocationBtn();
     this.initPollutantChart();
+    this.initForecastModule();
     this.initMap();
+    this.initParkingModule();
+    this.initFogSecurityModule();
+    this.initTransitTrackingModule();
+    this.initHealthcareModule();
 
     // Check for saved location or automatically detect nearest location
     const saved = this.loadSavedLocation();
@@ -142,7 +179,11 @@ class WeatherAirDashboard {
         { id: 'layerToggleWeather', key: 'weather' },
         { id: 'layerToggleTemperature', key: 'temperature' },
         { id: 'layerToggleTraffic', key: 'traffic' },
-        { id: 'layerToggleAirQuality', key: 'airQuality' }
+        { id: 'layerToggleAirQuality', key: 'airQuality' },
+        { id: 'layerToggleEspNodes', key: 'espNodes' },
+        { id: 'layerToggleParking', key: 'parking' },
+        { id: 'layerToggleTransit', key: 'transit' },
+        { id: 'layerToggleHealthcare', key: 'healthcare' }
       ];
 
       layers.forEach(({ id, key }) => {
@@ -161,6 +202,33 @@ class WeatherAirDashboard {
 
       // 6. Initialize Location Search Engine connected with mapLayers (Option A)
       this.mapSearch = new SmartCityMapSearch(this.mapManager, this.mapState, this.mapLayers);
+
+      // 7. Bind Simulate ESP+GPS Node button (no-hardware verification)
+      const simEspBtn = document.getElementById('simulateEspNodeBtn');
+      if (simEspBtn) {
+        simEspBtn.addEventListener('click', async () => {
+          simEspBtn.disabled = true;
+          try {
+            const res = await fetch('/api/nodes/simulate', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ preset: 'anand_patrol' })
+            });
+            if (res.ok) {
+              const simData = await res.json();
+              await this.fetchAndRenderLiveNodes();
+              const loc = simData?.node?.location;
+              if (this.mapManager && loc && typeof loc.lat === 'number' && typeof loc.lon === 'number') {
+                this.mapManager.flyTo(loc.lon, loc.lat, 13.5);
+              }
+            }
+          } catch (err) {
+            console.warn('[Dashboard] ESP+GPS simulate failed:', err.message);
+          } finally {
+            simEspBtn.disabled = false;
+          }
+        });
+      }
 
       if (window.lucide) {
         window.lucide.createIcons();
@@ -271,6 +339,13 @@ class WeatherAirDashboard {
     }
 
     await this.fetchData(true);
+    await this.fetchAndRenderForecast();
+    await this.fetchHealthcareNearby({
+      placeId: 'custom',
+      lat: loc.lat,
+      lon: loc.lon,
+      name: loc.display_name || loc.name
+    });
   }
 
   updateLocationLabels(loc) {
@@ -416,6 +491,17 @@ class WeatherAirDashboard {
         }
       }
 
+      await this.fetchAndRenderLiveNodes(unifiedData.liveNodes);
+      if (unifiedData.parkingLots && this.mapLayers) {
+        this.mapLayers.updateParkingLots(unifiedData.parkingLots);
+      }
+      if (unifiedData.securityStatus) {
+        this.renderSecurityStatus(unifiedData.securityStatus);
+      }
+      if (unifiedData.transitFleet) {
+        this.renderTransitFleet(unifiedData.transitFleet);
+      }
+      this.renderHealthcareHazardBanner(unifiedData);
       this.updateSyncTime();
     } catch (err) {
       console.error('Fetch error:', err);
@@ -1110,12 +1196,38 @@ class WeatherAirDashboard {
       }
     }
 
+    if (this.forecastState?.latestPayload && this.forecastState.module === 'temperature') {
+      this.renderForecastPayload(this.forecastState.latestPayload);
+    }
+    if (this.realtimeState?.latestSummary) {
+      this.renderRealtimeSummary(this.realtimeState.latestSummary);
+    }
+
     if (window.lucide) window.lucide.createIcons();
   }
 
   setText(id, text) {
     const el = document.getElementById(id);
     if (el) el.textContent = text;
+  }
+
+  async fetchAndRenderLiveNodes(preloaded = null) {
+    try {
+      let payload = preloaded;
+      if (!payload) {
+        const res = await fetch('/api/nodes/live', { cache: 'no-store' });
+        if (res.ok) payload = await res.json();
+      }
+      if (payload && Array.isArray(payload.nodes)) {
+        const badge = document.getElementById('espNodesCountBadge');
+        if (badge) badge.textContent = String(payload.nodes.length);
+        if (this.mapLayers) {
+          this.mapLayers.updateLiveNodes(payload);
+        }
+      }
+    } catch (err) {
+      console.warn('[Dashboard] Live ESP nodes fetch error:', err.message);
+    }
   }
 
   /**
@@ -1200,10 +1312,1750 @@ class WeatherAirDashboard {
     this.pollutantChart.update('none');
   }
 
+  // =========================================================================
+  // PHASE D: MULTI-MODULE FORECASTING & METRICS ENGINE
+  // =========================================================================
+
+  initForecastModule() {
+    const tempBtn = document.getElementById('forecastModTempBtn');
+    const trafficBtn = document.getElementById('forecastModTrafficBtn');
+    const modelSelect = document.getElementById('forecastModelSelect');
+    const evalBtn = document.getElementById('forecastEvaluateBtn');
+    const horizonBtns = document.querySelectorAll('.forecast-horizon-btn');
+
+    const updateModuleButtons = () => {
+      const isTemp = this.forecastState.module === 'temperature';
+      if (tempBtn) {
+        tempBtn.className = isTemp
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      }
+      if (trafficBtn) {
+        trafficBtn.className = !isTemp
+          ? 'px-3 py-1.5 rounded-lg text-xs font-semibold bg-amber-500 text-white shadow transition cursor-pointer'
+          : 'px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      }
+    };
+
+    const updateHorizonButtons = () => {
+      horizonBtns.forEach(btn => {
+        const active = btn.getAttribute('data-forecast-horizon') === this.forecastState.horizon;
+        btn.className = active
+          ? 'forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-violet-500 text-white shadow transition cursor-pointer'
+          : 'forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer';
+      });
+    };
+
+    this.setForecastModule = (mod) => {
+      const nextMod = mod === 'traffic' ? 'traffic' : 'temperature';
+      if (this.forecastState.module === nextMod) return;
+      this.forecastState.module = nextMod;
+      localStorage.setItem('smartcity_forecast_module', nextMod);
+      updateModuleButtons();
+      this.fetchAndRenderForecast();
+      this.connectRealtimePredictiveStream();
+    };
+
+    // Sync initial button UI with persisted state
+    updateModuleButtons();
+    updateHorizonButtons();
+    if (modelSelect && this.forecastState.model) {
+      modelSelect.value = this.forecastState.model;
+    }
+
+    if (tempBtn) {
+      tempBtn.addEventListener('click', () => this.setForecastModule('temperature'));
+    }
+
+    if (trafficBtn) {
+      trafficBtn.addEventListener('click', () => this.setForecastModule('traffic'));
+    }
+
+    horizonBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        const h = btn.getAttribute('data-forecast-horizon');
+        if (h && h !== this.forecastState.horizon) {
+          this.forecastState.horizon = h;
+          localStorage.setItem('smartcity_forecast_horizon', h);
+          updateHorizonButtons();
+          this.fetchAndRenderForecast();
+        }
+      });
+    });
+
+    if (modelSelect) {
+      modelSelect.addEventListener('change', () => {
+        this.forecastState.model = modelSelect.value;
+        localStorage.setItem('smartcity_forecast_model', modelSelect.value);
+        this.fetchAndRenderForecast();
+      });
+    }
+
+    if (evalBtn) {
+      evalBtn.addEventListener('click', async () => {
+        const icon = document.getElementById('forecastEvalIcon');
+        if (icon) icon.classList.add('animate-spin');
+        try {
+          await fetch('/api/forecast/evaluate', { method: 'POST' });
+          await this.fetchAndRenderForecast(true);
+        } catch (err) {
+          console.warn('Forecast evaluation failed:', err.message);
+        } finally {
+          if (icon) icon.classList.remove('animate-spin');
+        }
+      });
+    }
+
+    const ctx = document.getElementById('forecastComparisonCanvas');
+    if (ctx && typeof Chart !== 'undefined') {
+      this.forecastChart = new Chart(ctx, {
+        type: 'line',
+        data: { labels: [], datasets: [] },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          interaction: { mode: 'index', intersect: false },
+          plugins: {
+            legend: {
+              position: 'top',
+              labels: { color: '#cbd5e1', font: { size: 10, family: 'monospace' }, boxWidth: 12 }
+            },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#f8fafc',
+              bodyColor: '#cbd5e1',
+              borderColor: '#334155',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              grid: { color: 'rgba(51, 65, 85, 0.2)' },
+              ticks: { color: '#94a3b8', font: { size: 10 }, maxTicksLimit: 10 }
+            },
+            y: {
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#94a3b8', font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    this.fetchAndRenderForecast();
+    this.initRealtimePredictiveControls();
+    this.connectRealtimePredictiveStream();
+  }
+
+  initRealtimePredictiveControls() {
+    const liveBtn = document.getElementById('rtModeLiveBtn');
+    const replayBtn = document.getElementById('rtModeReplayBtn');
+
+    const updateModeButtons = () => {
+      const isLive = this.realtimeState.mode === 'live';
+      if (liveBtn) {
+        liveBtn.className = isLive
+          ? 'px-2.5 py-1 rounded-md bg-sky-500 text-white font-semibold cursor-pointer'
+          : 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer';
+      }
+      if (replayBtn) {
+        replayBtn.className = !isLive
+          ? 'px-2.5 py-1 rounded-md bg-violet-500 text-white font-semibold cursor-pointer'
+          : 'px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer';
+      }
+    };
+
+    // Sync initial mode buttons with persisted state
+    updateModeButtons();
+
+    if (liveBtn) {
+      liveBtn.addEventListener('click', () => {
+        if (this.realtimeState.mode !== 'live') {
+          this.realtimeState.mode = 'live';
+          localStorage.setItem('smartcity_rt_mode', 'live');
+          updateModeButtons();
+          this.connectRealtimePredictiveStream();
+        }
+      });
+    }
+
+    if (replayBtn) {
+      replayBtn.addEventListener('click', () => {
+        if (this.realtimeState.mode !== 'replay') {
+          this.realtimeState.mode = 'replay';
+          localStorage.setItem('smartcity_rt_mode', 'replay');
+          updateModeButtons();
+          this.connectRealtimePredictiveStream();
+        }
+      });
+    }
+
+    document.querySelectorAll('.rt-sim-btn').forEach(btn => {
+      btn.addEventListener('click', async () => {
+        const preset = btn.getAttribute('data-rt-sim');
+        if (!preset) return;
+
+        // Keep module tab and SSE stream aligned with scenario presets
+        if (preset === 'heat_ramp' && this.forecastState.module !== 'temperature') {
+          this.setForecastModule('temperature');
+        } else if (preset === 'traffic_jam' && this.forecastState.module !== 'traffic') {
+          this.setForecastModule('traffic');
+        }
+
+        try {
+          const res = await fetch('/api/realtime/simulate-tick', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              preset,
+              mode: this.realtimeState.mode,
+              activeModule: this.forecastState.module
+            })
+          });
+          if (res.ok) {
+            const json = await res.json();
+            if (json.summary) {
+              this.realtimeState.latestSummary = json.summary;
+              this.renderRealtimeSummary(json.summary);
+            } else {
+              this.fetchRealtimeSummaryFallback();
+            }
+          }
+        } catch (err) {
+          console.warn('Simulation tick error:', err.message);
+        }
+      });
+    });
+  }
+
+  connectRealtimePredictiveStream() {
+    if (this.realtimeState.eventSource) {
+      this.realtimeState.eventSource.close();
+      this.realtimeState.eventSource = null;
+    }
+    if (this.realtimeState.fallbackTimer) {
+      clearInterval(this.realtimeState.fallbackTimer);
+      this.realtimeState.fallbackTimer = null;
+    }
+
+    const mod = this.forecastState.module || 'temperature';
+    const mode = this.realtimeState.mode || 'live';
+    const statusText = document.getElementById('rtStreamStatusText');
+
+    if (typeof EventSource === 'undefined') {
+      if (statusText) statusText.textContent = 'POLLING';
+      this.fetchRealtimeSummaryFallback();
+      this.realtimeState.fallbackTimer = setInterval(() => this.fetchRealtimeSummaryFallback(), 5000);
+      return;
+    }
+
+    const url = `/api/realtime/predictive-stream?module=${encodeURIComponent(mod)}&mode=${encodeURIComponent(mode)}`;
+    const es = new EventSource(url);
+    this.realtimeState.eventSource = es;
+
+    es.addEventListener('predictive', (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+        if (statusText) statusText.textContent = mode === 'replay' ? 'SSE REPLAY' : 'SSE LIVE';
+        this.realtimeState.latestSummary = data;
+        this.renderRealtimeSummary(data);
+      } catch (_) {}
+    });
+
+    es.onerror = () => {
+      if (statusText) statusText.textContent = 'POLLING FALLBACK';
+      es.close();
+      this.realtimeState.eventSource = null;
+      this.fetchRealtimeSummaryFallback();
+      this.realtimeState.fallbackTimer = setInterval(() => this.fetchRealtimeSummaryFallback(), 10000);
+    };
+  }
+
+  async fetchRealtimeSummaryFallback() {
+    try {
+      const mod = this.forecastState.module || 'temperature';
+      const mode = this.realtimeState.mode || 'live';
+      const res = await fetch(`/api/realtime/predictive-summary?module=${encodeURIComponent(mod)}&mode=${encodeURIComponent(mode)}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = await res.json();
+      if (data?.success) {
+        this.realtimeState.latestSummary = data;
+        this.renderRealtimeSummary(data);
+      }
+    } catch (_) {}
+  }
+
+  renderRealtimeSummary(summary) {
+    if (!summary) return;
+    const isTemp = summary.module === 'temperature';
+    const unitLabel = isTemp ? (this.isFahrenheit ? '°F' : '°C') : (summary.unit || 'km/h');
+    const fmtVal = (v) => (typeof v === 'number' ? (isTemp ? this.convertForecastTemp(v) : v) : '--');
+    const fmtDelta = (v) => (typeof v === 'number' ? (isTemp && this.isFahrenheit ? Math.round(v * 1.8 * 100) / 100 : v) : '--');
+
+    this.setText('rtBufferInfo', `Buffer: ${summary.bufferCount ?? 0} ticks • Source: ${summary.source || '--'}`);
+
+    const n15 = summary.nowcast?.find(n => n.horizonMinutes === 15);
+    const n60 = summary.nowcast?.find(n => n.horizonMinutes === 60);
+    this.setText('rtNowcast15mVal', n15 ? `${fmtVal(n15.predicted)} ${unitLabel}` : '--');
+    this.setText('rtNowcast60mSub', n60 ? `+60m: ${fmtVal(n60.predicted)} ${unitLabel}` : '+60m: --');
+
+    const slope = fmtDelta(summary.trendSlopePerHour);
+    const sign = typeof slope === 'number' && slope > 0 ? '+' : '';
+    this.setText('rtTrendSlopeVal', typeof slope === 'number' ? `${sign}${slope} ${unitLabel}/hr` : '--');
+    this.setText('rtTrendDirSub', `Direction: ${(summary.trendDirection || 'stable').toUpperCase()}`);
+
+    const latestDrift = summary.drift?.latest;
+    const driftAbs = latestDrift ? fmtDelta(latestDrift.absError) : null;
+    const rollMae = summary.drift?.rollingMae != null ? fmtDelta(summary.drift.rollingMae) : null;
+    this.setText('rtDriftVal', driftAbs != null ? `±${driftAbs} ${unitLabel}` : 'Calibrating...');
+    this.setText('rtDriftMaeSub', rollMae != null ? `Rolling MAE: ${rollMae} ${unitLabel}` : 'Awaiting >=2 ticks');
+
+    const patterns = summary.patterns || {};
+    if (isTemp) {
+      this.setText('rtPeakWindowVal', patterns.thermalPeakWindow || '14:00 – 16:30 IST');
+      this.setText('rtPeakSub', 'Recurring thermal peak');
+    } else {
+      this.setText('rtPeakWindowVal', patterns.trafficPeakWindow || '17:00 – 20:00 IST');
+      this.setText('rtPeakSub', `Weekend drop: -${patterns.weekendCongestionDropPct ?? 22}%`);
+    }
+
+    const container = document.getElementById('rtIncidentsContainer');
+    if (container) {
+      const incidents = summary.proactiveIncidents || [];
+      if (incidents.length === 0) {
+        container.className = 'p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs flex items-center justify-between gap-3';
+        container.innerHTML = `
+          <div class="flex items-center gap-2 text-emerald-300">
+            <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+            <span>All monitored thresholds nominal — no upcoming incident breaches predicted.</span>
+          </div>
+        `;
+      } else {
+        const hasCrit = incidents.some(i => i.severity === 'critical');
+        container.className = hasCrit
+          ? 'p-3 rounded-lg bg-rose-500/10 border border-rose-500/30 text-xs space-y-2'
+          : 'p-3 rounded-lg bg-amber-500/10 border border-amber-500/30 text-xs space-y-2';
+
+        container.innerHTML = incidents.map(inc => {
+          const badgeCls = inc.severity === 'critical'
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+            : 'bg-amber-500/20 text-amber-300 border-amber-500/40';
+          const eta = inc.predictedInMinutes > 0 ? `ETA ~${inc.predictedInMinutes}m` : 'ACTIVE NOW';
+          return `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-1.5 last:pb-0 border-b last:border-b-0 border-slate-800/50">
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-bold ${badgeCls}">${escapeHtml(eta)}</span>
+                  <span class="font-bold text-white">${escapeHtml(inc.title)}</span>
+                </div>
+                <div class="text-[11px] text-slate-300">Mitigation: ${escapeHtml(inc.recommendedAction)}</div>
+              </div>
+              <div class="text-[11px] font-mono text-slate-300 shrink-0">
+                Now: <b>${escapeHtml(String(inc.currentValue))}${escapeHtml(inc.unit)}</b> → +60m: <b>${escapeHtml(String(inc.projectedValue))}${escapeHtml(inc.unit)}</b>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+      if (window.lucide) window.lucide.createIcons();
+    }
+  }
+
+  async fetchAndRenderForecast(forceRefresh = false) {
+    const reqId = ++this.forecastRequestId;
+    try {
+      const { module, horizon, model } = this.forecastState;
+      const lat = this.currentLocation?.lat ?? 22.5645;
+      const lon = this.currentLocation?.lon ?? 72.9289;
+      const url = `/api/forecast?module=${encodeURIComponent(module)}&horizon=${encodeURIComponent(horizon)}&model=${encodeURIComponent(model)}&lat=${lat}&lon=${lon}${forceRefresh ? '&refresh=true' : ''}`;
+
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const payload = await res.json();
+      if (!payload || !payload.success || reqId !== this.forecastRequestId) return;
+
+      this.forecastState.latestPayload = payload;
+      this.renderForecastPayload(payload);
+    } catch (err) {
+      console.warn('Forecast load warning:', err.message);
+    }
+  }
+
+  convertForecastTemp(valC) {
+    if (typeof valC !== 'number' || isNaN(valC)) return null;
+    if (this.isFahrenheit) {
+      return Math.round(((valC * 9) / 5 + 32) * 100) / 100;
+    }
+    return Math.round(valC * 100) / 100;
+  }
+
+  renderForecastPayload(payload) {
+    const isTemp = payload.module === 'temperature';
+    const unitLabel = isTemp ? (this.isFahrenheit ? '°F' : '°C') : 'km/h';
+    const scaleError = (val) => (typeof val === 'number' ? (isTemp && this.isFahrenheit ? Math.round(val * 1.8 * 1000) / 1000 : val) : '--');
+    const fmtVal = (v) => (isTemp ? this.convertForecastTemp(v) : v);
+
+    // Metadata & Metrics Cards
+    this.setText('forecastMetaDataset', payload.dataset?.name || '--');
+    this.setText('forecastMetaProvenance', payload.dataset?.provenance || '--');
+    this.setText('forecastMetaSamples', `${payload.dataset?.samples ?? '--'} pts (${payload.dataset?.trainTestSplit || '80/20'})`);
+    this.setText('forecastMetaModelHorizon', `${payload.model || '--'} (${payload.forecastHorizon || '--'})`);
+
+    const m = payload.metrics?.primaryModel || {};
+    this.setText('forecastMetricMae', m.mae != null ? `${scaleError(m.mae)} ${unitLabel}` : '--');
+    this.setText('forecastMetricRmse', m.rmse != null ? `${scaleError(m.rmse)} ${unitLabel}` : '--');
+    this.setText('forecastMetricMape', m.mape != null ? `${m.mape}%` : '--');
+    this.setText('forecastMetricR2', m.r2 != null ? `${m.r2}` : '--');
+    this.setText('forecastTestCountLabel', `Test pts: ${m.sampleCount ?? '--'}`);
+
+    if (payload.evaluatedAt) {
+      this.setText('forecastEvalTimestamp', `Updated ${new Date(payload.evaluatedAt).toLocaleTimeString('en-GB')}`);
+    }
+
+    const lastForecast = payload.forecast?.[payload.forecast.length - 1];
+    if (lastForecast) {
+      const endVal = fmtVal(lastForecast.predicted);
+      const extra = !isTemp && lastForecast.congestionPct != null ? ` (${lastForecast.congestionPct}% cong.)` : '';
+      this.setText('forecastNextHeadline', `End (+${payload.forecastHorizon}): ${endVal} ${unitLabel}${extra}`);
+    }
+
+    const apiBox = document.getElementById('forecastApiCompareBox');
+    if (isTemp) {
+      this.setText('forecastChartTitle', 'Hardware Temperature Forecast vs. Weather API');
+      this.setText('forecastChartDesc', `Observed series + ${payload.forecastHorizon} model forecast compared against Open-Meteo hourly forecast`);
+      if (apiBox) apiBox.classList.remove('hidden');
+
+      const apiM = payload.metrics?.weatherApiBaseline || {};
+      const bias = payload.metrics?.meanForecastDiffC;
+      const biasConverted = typeof bias === 'number' ? (this.isFahrenheit ? Math.round(bias * 1.8 * 100) / 100 : bias) : '--';
+      const biasSign = typeof biasConverted === 'number' && biasConverted >= 0 ? '+' : '';
+      this.setText('forecastBiasBadge', `Avg ΔT: ${biasSign}${biasConverted} ${unitLabel}`);
+      this.setText(
+        'forecastApiCompareMetrics',
+        `Open-Meteo Baseline: MAE ${scaleError(apiM.mae)} ${unitLabel} | RMSE ${scaleError(apiM.rmse)} ${unitLabel} | MAPE ${apiM.mape ?? '--'}%`
+      );
+    } else {
+      this.setText('forecastChartTitle', 'Urban Arterial Speed Forecast (Traffic Dataset)');
+      this.setText('forecastChartDesc', `Anand arterial speed trend + ${payload.forecastHorizon} predictive horizon (free-flow ${payload.freeFlowSpeed || 52} km/h)`);
+      if (apiBox) apiBox.classList.add('hidden');
+    }
+
+    // Update Chart.js
+    if (!this.forecastChart) return;
+    const hist = payload.history || [];
+    const fc = payload.forecast || [];
+
+    const labels = [...hist.map(h => h.label), ...fc.map(f => `+${f.label}`)];
+    const histSeries = [...hist.map(h => fmtVal(h.value)), ...new Array(fc.length).fill(null)];
+    const bridgePad = hist.length > 0 ? new Array(hist.length - 1).fill(null) : [];
+    const lastHistVal = hist.length > 0 ? fmtVal(hist[hist.length - 1].value) : null;
+
+    const predSeries = hist.length > 0
+      ? [...bridgePad, lastHistVal, ...fc.map(f => fmtVal(f.predicted))]
+      : fc.map(f => fmtVal(f.predicted));
+
+    const upperSeries = hist.length > 0
+      ? [...bridgePad, lastHistVal, ...fc.map(f => fmtVal(f.upper))]
+      : fc.map(f => fmtVal(f.upper));
+
+    const lowerSeries = hist.length > 0
+      ? [...bridgePad, lastHistVal, ...fc.map(f => fmtVal(f.lower))]
+      : fc.map(f => fmtVal(f.lower));
+
+    const datasets = [
+      {
+        label: isTemp ? `Actual / Calibrated Hardware (${unitLabel})` : `Observed Arterial Speed (${unitLabel})`,
+        data: histSeries,
+        borderColor: '#38bdf8',
+        backgroundColor: 'rgba(56, 189, 248, 0.12)',
+        borderWidth: 2.5,
+        pointRadius: 2,
+        tension: 0.3
+      },
+      {
+        label: `${payload.model} Forecast (${unitLabel})`,
+        data: predSeries,
+        borderColor: '#a855f7',
+        backgroundColor: 'rgba(168, 85, 247, 0.15)',
+        borderWidth: 2.5,
+        borderDash: [5, 4],
+        pointRadius: 3,
+        tension: 0.3
+      },
+      {
+        label: 'Confidence Upper',
+        data: upperSeries,
+        borderColor: 'rgba(168, 85, 247, 0.25)',
+        borderWidth: 1,
+        pointRadius: 0,
+        fill: false,
+        tension: 0.3
+      },
+      {
+        label: 'Confidence Lower',
+        data: lowerSeries,
+        borderColor: 'rgba(168, 85, 247, 0.25)',
+        borderWidth: 1,
+        backgroundColor: 'rgba(168, 85, 247, 0.08)',
+        pointRadius: 0,
+        fill: '-1',
+        tension: 0.3
+      }
+    ];
+
+    if (isTemp) {
+      const apiSeries = [
+        ...hist.map(h => fmtVal(h.weatherApiValue)),
+        ...fc.map(f => fmtVal(f.weatherApiForecast))
+      ];
+      datasets.push({
+        label: `Weather API Forecast (${unitLabel})`,
+        data: apiSeries,
+        borderColor: '#10b981',
+        borderWidth: 2,
+        pointRadius: 2,
+        tension: 0.3
+      });
+    }
+
+    this.forecastChart.data.labels = labels;
+    this.forecastChart.data.datasets = datasets;
+    this.forecastChart.options.scales.y.ticks.callback = (v) => `${v} ${unitLabel}`;
+    this.forecastChart.update('none');
+  }
+
   updateSyncTime() {
     const syncEl = document.getElementById('lastSyncTime');
     if (syncEl) {
       syncEl.textContent = new Date().toLocaleTimeString('en-GB');
+    }
+  }
+
+  // =========================================================================
+  // PHASE B: FOG SMART PARKING & LATENCY BENCHMARK MODULE
+  // =========================================================================
+
+  initParkingModule() {
+    const simBtn = document.getElementById('parkingSimulateBtn');
+    const mapSimBtn = document.getElementById('mapSimulateParkingBtn');
+    const benchBtn = document.getElementById('parkingBenchmarkBtn');
+
+    const handleSimulateParking = async (triggerBtn) => {
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const res = await fetch('/api/parking/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ count: 2 })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.summary) this.renderParkingSummary(data.summary);
+        }
+      } catch (err) {
+        console.warn('[Parking] Simulate error:', err.message);
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    };
+
+    if (simBtn) simBtn.addEventListener('click', () => handleSimulateParking(simBtn));
+    if (mapSimBtn) mapSimBtn.addEventListener('click', () => handleSimulateParking(mapSimBtn));
+
+    if (benchBtn) {
+      benchBtn.addEventListener('click', async () => {
+        const icon = document.getElementById('parkingBenchIcon');
+        benchBtn.disabled = true;
+        if (icon) icon.classList.add('animate-spin');
+        try {
+          const res = await fetch('/api/parking/benchmark', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ iterations: 15, lotId: 'lot_railway' })
+          });
+          if (res.ok) {
+            const report = await res.json();
+            this.renderParkingBenchmark(report);
+          }
+        } catch (err) {
+          console.warn('[Parking] Benchmark error:', err.message);
+        } finally {
+          benchBtn.disabled = false;
+          if (icon) icon.classList.remove('animate-spin');
+        }
+      });
+    }
+
+    const ctx = document.getElementById('parkingLatencyChartCanvas');
+    if (ctx && typeof Chart !== 'undefined') {
+      this.parkingLatencyChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: ['Fog Fast Path', 'Cloud MQTT + Firebase'],
+          datasets: [{
+            label: 'Mean Latency (ms)',
+            data: [0, 0],
+            backgroundColor: ['rgba(16, 185, 129, 0.8)', 'rgba(244, 63, 94, 0.8)'],
+            borderColor: ['#10b981', '#f43f5e'],
+            borderWidth: 1.5,
+            borderRadius: 6
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { display: false },
+            tooltip: {
+              backgroundColor: '#0f172a',
+              titleColor: '#f8fafc',
+              bodyColor: '#cbd5e1',
+              borderColor: '#334155',
+              borderWidth: 1
+            }
+          },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#94a3b8', font: { size: 10 }, callback: (v) => `${v} ms` }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#cbd5e1', font: { size: 11, weight: 'bold' } }
+            }
+          }
+        }
+      });
+    }
+
+    this.connectParkingStream();
+  }
+
+  connectParkingStream() {
+    if (this.parkingEventSource) {
+      this.parkingEventSource.close();
+      this.parkingEventSource = null;
+    }
+
+    const statusEl = document.getElementById('parkingStreamStatusText');
+    if (typeof EventSource === 'undefined') {
+      if (statusEl) statusEl.textContent = 'POLLING';
+      this.fetchParkingLotsFallback();
+      return;
+    }
+
+    const es = new EventSource('/api/parking/stream');
+    this.parkingEventSource = es;
+
+    es.addEventListener('parking', (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+        if (statusEl) statusEl.textContent = 'FOG SSE LIVE';
+        this.renderParkingSummary(data);
+      } catch (_) {}
+    });
+
+    es.onerror = () => {
+      if (statusEl) statusEl.textContent = 'REST FALLBACK';
+      es.close();
+      this.parkingEventSource = null;
+      this.fetchParkingLotsFallback();
+    };
+  }
+
+  async fetchParkingLotsFallback() {
+    try {
+      const res = await fetch('/api/parking/lots', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        this.renderParkingSummary(data);
+      }
+    } catch (_) {}
+  }
+
+  renderParkingSummary(summary) {
+    if (!summary || !Array.isArray(summary.lots)) return;
+
+    if (this.mapLayers) {
+      this.mapLayers.updateParkingLots(summary);
+    }
+
+    const totals = summary.totals || {};
+    this.setText('parkingTotalsBadge', `Available: ${totals.availableSlots ?? '--'} / ${totals.totalSlots ?? '--'} Bays`);
+    this.setText('mapParkingCountBadge', `${totals.availableSlots ?? '--'}/${totals.totalSlots ?? '--'}`);
+    this.setText('parkingLastFogMs', `Last Fog Hop: ${summary.lastFogProcessMs ?? '--'} ms`);
+
+    const grid = document.getElementById('parkingLotsGrid');
+    if (grid) {
+      grid.innerHTML = summary.lots.map((lot) => {
+        const statusCls = lot.availableSlots === 0
+          ? 'bg-rose-500/15 text-rose-300 border-rose-500/30'
+          : (lot.occupancyPct >= 60 ? 'bg-amber-500/15 text-amber-300 border-amber-500/30' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30');
+
+        const slotButtons = (lot.slots || []).map((s) => {
+          const btnCls = s.occupied
+            ? 'bg-rose-500/15 text-rose-300 border-rose-500/35 hover:bg-rose-500/25'
+            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35 hover:bg-emerald-500/25';
+          return `
+            <button type="button" data-lot-id="${escapeHtml(lot.lotId)}" data-slot-id="${escapeHtml(s.slotId)}" data-next-occ="${!s.occupied}"
+              class="parking-bay-btn px-2 py-1.5 rounded-lg border text-[11px] font-mono font-bold transition cursor-pointer ${btnCls}">
+              ${escapeHtml(s.slotId)} &bull; ${s.occupied ? 'OCC' : 'FREE'}
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="p-3.5 rounded-xl bg-dark-950/60 border border-slate-800 space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white">${escapeHtml(lot.name)}</div>
+                <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(lot.address)} &bull; ${lot.lat.toFixed(4)}° N, ${lot.lon.toFixed(4)}° E</div>
+              </div>
+              <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold ${statusCls}">
+                ${lot.availableSlots}/${lot.totalSlots} Free (${lot.status})
+              </span>
+            </div>
+            <div class="flex flex-wrap gap-1.5">
+              ${slotButtons}
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.parking-bay-btn').forEach((btn) => {
+        btn.addEventListener('click', async () => {
+          const lotId = btn.getAttribute('data-lot-id');
+          const slotId = btn.getAttribute('data-slot-id');
+          const occupied = btn.getAttribute('data-next-occ') === 'true';
+          try {
+            const res = await fetch('/api/parking/ingest', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                lotId,
+                slotId,
+                occupied,
+                rawSensor: occupied ? 0 : 1,
+                source: 'dashboard-bay-toggle',
+                sentAtMs: Date.now()
+              })
+            });
+            if (res.ok) {
+              const data = await res.json();
+              if (data.summary) this.renderParkingSummary(data.summary);
+            }
+          } catch (err) {
+            console.warn('[Parking] Bay toggle failed:', err.message);
+          }
+        });
+      });
+    }
+
+    if (summary.latestBenchmark) {
+      this.renderParkingBenchmark(summary.latestBenchmark);
+    }
+  }
+
+  renderParkingBenchmark(report) {
+    if (!report || !report.fog || !report.cloud) return;
+
+    const fog = report.fog;
+    const cloud = report.cloud.combined || report.cloud;
+    const cmp = report.comparison || {};
+
+    this.setText('parkingFogMeanVal', `${fog.meanMs} ms`);
+    this.setText('parkingFogStatsSub', `p50: ${fog.p50Ms} ms | p95: ${fog.p95Ms} ms`);
+    this.setText('parkingCloudMeanVal', `${cloud.meanMs} ms`);
+    this.setText('parkingCloudStatsSub', `p50: ${cloud.p50Ms} ms | p95: ${cloud.p95Ms} ms`);
+    this.setText('parkingSpeedupBadge', `Speedup: ${cmp.speedupFactor ?? '--'}x`);
+    this.setText('parkingBenchModeLabel', `Mode: ${report.cloud.mode || 'measured'} (${report.iterations || 15} runs)`);
+    this.setText('parkingBenchReductionLabel', `Saved: ${cmp.savedMs ?? '--'} ms (-${cmp.latencyReductionPct ?? '--'}%)`);
+
+    if (this.parkingLatencyChart) {
+      this.parkingLatencyChart.data.datasets[0].data = [fog.meanMs || 0, cloud.meanMs || 0];
+      this.parkingLatencyChart.update('none');
+    }
+  }
+
+  // =========================================================================
+  // PHASE C: FOG AI SECURITY (CLUSTERING + ACO) & QUARANTINE MODULE
+  // =========================================================================
+
+  initFogSecurityModule() {
+    const mapAttackBtn = document.getElementById('mapSimulateAttackBtn');
+    const hudSecCard = document.getElementById('hudSecurityCard');
+    const trainBtn = document.getElementById('securityAcoTrainBtn');
+    const attackPresets = ['sensor_spoof', 'packet_flood', 'gps_teleport', 'stuck_fault'];
+
+    if (hudSecCard) {
+      hudSecCard.addEventListener('click', () => {
+        const sec = document.getElementById('fogSecuritySection');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    const triggerAttackPreset = async (preset, triggerBtn) => {
+      if (triggerBtn) triggerBtn.disabled = true;
+      try {
+        const res = await fetch('/api/security/simulate-attack', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ preset })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (data.status) this.renderSecurityStatus(data.status);
+          await this.fetchAndRenderLiveNodes();
+        }
+      } catch (err) {
+        console.warn('[FogSecurity] Attack simulation error:', err.message);
+      } finally {
+        if (triggerBtn) triggerBtn.disabled = false;
+      }
+    };
+
+    if (mapAttackBtn) {
+      mapAttackBtn.addEventListener('click', () => {
+        const preset = attackPresets[this.attackSimCycle % attackPresets.length];
+        this.attackSimCycle += 1;
+        triggerAttackPreset(preset, mapAttackBtn);
+      });
+    }
+
+    document.querySelectorAll('.sec-attack-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const preset = btn.getAttribute('data-attack-preset') || 'sensor_spoof';
+        triggerAttackPreset(preset, btn);
+      });
+    });
+
+    if (trainBtn) {
+      trainBtn.addEventListener('click', async () => {
+        const icon = document.getElementById('securityAcoIcon');
+        trainBtn.disabled = true;
+        if (icon) icon.classList.add('animate-spin');
+        try {
+          const res = await fetch('/api/security/aco/train', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ numAnts: 16, iterations: 20 })
+          });
+          if (res.ok) {
+            await this.fetchSecurityStatusFallback();
+          }
+        } catch (err) {
+          console.warn('[FogSecurity] ACO re-train error:', err.message);
+        } finally {
+          trainBtn.disabled = false;
+          if (icon) icon.classList.remove('animate-spin');
+        }
+      });
+    }
+
+    const acoCtx = document.getElementById('secAcoWeightsChartCanvas');
+    if (acoCtx && typeof Chart !== 'undefined') {
+      this.secAcoChart = new Chart(acoCtx, {
+        type: 'bar',
+        data: {
+          labels: [],
+          datasets: [{
+            label: 'ACO Weight',
+            data: [],
+            backgroundColor: [],
+            borderColor: [],
+            borderWidth: 1.2,
+            borderRadius: 5
+          }]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: { legend: { display: false } },
+          scales: {
+            x: {
+              beginAtZero: true,
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#94a3b8', font: { size: 10 } }
+            },
+            y: {
+              grid: { display: false },
+              ticks: { color: '#cbd5e1', font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    const metCtx = document.getElementById('secMetricsCompareChartCanvas');
+    if (metCtx && typeof Chart !== 'undefined') {
+      this.secMetricsChart = new Chart(metCtx, {
+        type: 'bar',
+        data: {
+          labels: ['Precision %', 'Recall %', 'F1 Score %', 'False Pos %'],
+          datasets: [
+            {
+              label: 'ACO + K-Means',
+              data: [0, 0, 0, 0],
+              backgroundColor: 'rgba(16, 185, 129, 0.8)',
+              borderColor: '#10b981',
+              borderWidth: 1.2,
+              borderRadius: 4
+            },
+            {
+              label: 'Raw Threshold Baseline',
+              data: [0, 0, 0, 0],
+              backgroundColor: 'rgba(244, 63, 94, 0.65)',
+              borderColor: '#f43f5e',
+              borderWidth: 1.2,
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: { color: '#cbd5e1', font: { size: 10 }, boxWidth: 10 }
+            }
+          },
+          scales: {
+            y: {
+              beginAtZero: true,
+              max: 105,
+              grid: { color: 'rgba(51, 65, 85, 0.25)' },
+              ticks: { color: '#94a3b8', font: { size: 10 }, callback: (v) => `${v}%` }
+            },
+            x: {
+              grid: { display: false },
+              ticks: { color: '#cbd5e1', font: { size: 10 } }
+            }
+          }
+        }
+      });
+    }
+
+    this.connectSecurityStream();
+  }
+
+  connectSecurityStream() {
+    if (this.securityEventSource) {
+      this.securityEventSource.close();
+      this.securityEventSource = null;
+    }
+
+    const statusEl = document.getElementById('securityStreamStatusText');
+    if (typeof EventSource === 'undefined') {
+      if (statusEl) statusEl.textContent = 'POLLING';
+      this.fetchSecurityStatusFallback();
+      return;
+    }
+
+    const es = new EventSource('/api/security/stream');
+    this.securityEventSource = es;
+
+    es.addEventListener('security', (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+        if (statusEl) statusEl.textContent = 'ACO SSE LIVE';
+        this.renderSecurityStatus(data);
+      } catch (_) {}
+    });
+
+    es.onerror = () => {
+      if (statusEl) statusEl.textContent = 'REST FALLBACK';
+      es.close();
+      this.securityEventSource = null;
+      this.fetchSecurityStatusFallback();
+    };
+  }
+
+  async fetchSecurityStatusFallback() {
+    try {
+      const res = await fetch('/api/security/status', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        this.renderSecurityStatus(data);
+      }
+    } catch (_) {}
+  }
+
+  renderSecurityStatus(status) {
+    if (!status || !status.summary) return;
+    const s = status.summary;
+    const bench = status.benchmark || {};
+    const acoM = bench.acoMetrics || {};
+
+    this.setText('secKpiMonitored', `${s.trustedCount ?? 0} / ${s.monitoredNodes ?? 0}`);
+    this.setText('secKpiQuarantined', String(s.quarantinedCount ?? 0));
+    this.setText('secKpiSuspect', `Suspect: ${s.suspectCount ?? 0}`);
+    this.setText('secKpiBlocked', String(s.totalBlockedPackets ?? 0));
+    this.setText('secKpiAcoF1', `${acoM.f1 ?? '--'}% / ${acoM.falsePositiveRate ?? '--'}%`);
+    this.setText('secKpiFprGain', `FPR Reduction: -${bench.falsePositiveReductionPct ?? '--'}%`);
+
+    // Map toolbar & Top-Left HUD security badges
+    this.setText('mapQuarantinedBadge', String(s.quarantinedCount ?? 0));
+    this.setText('hudSecurityDetail', `${s.quarantinedCount ?? 0} Quarantined • F1 ${acoM.f1 ?? '--'}%`);
+    const hudBadge = document.getElementById('hudSecurityBlocked');
+    if (hudBadge) {
+      if ((s.quarantinedCount || 0) > 0) {
+        hudBadge.textContent = `${s.totalBlockedPackets ?? 0} BLK`;
+        hudBadge.className = 'text-xs font-bold font-mono text-rose-400 flex-shrink-0';
+      } else {
+        hudBadge.textContent = 'SAFE';
+        hudBadge.className = 'text-xs font-bold font-mono text-emerald-300 flex-shrink-0';
+      }
+    }
+
+    // Node Trust Ledger table
+    const tbody = document.getElementById('secTrustTableBody');
+    if (tbody) {
+      const nodes = status.nodes || [];
+      if (nodes.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="5" class="py-4 text-center text-slate-500">
+              No nodes evaluated yet — click <b>Simulate ESP+GPS</b> or an attack button above.
+            </td>
+          </tr>
+        `;
+      } else {
+        tbody.innerHTML = nodes.map((n) => {
+          const isQ = n.securityState === 'QUARANTINED';
+          const isS = n.securityState === 'SUSPECT';
+          const barColor = isQ ? 'bg-rose-500' : (isS ? 'bg-amber-400' : 'bg-emerald-500');
+          const pillCls = isQ
+            ? 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+            : (isS ? 'bg-amber-500/20 text-amber-300 border-amber-500/40' : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35');
+          const actionBtn = isQ
+            ? `<button type="button" data-sec-action="release" data-node-id="${escapeHtml(n.nodeId)}" class="sec-node-action px-2 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/35 cursor-pointer">Release</button>`
+            : `<button type="button" data-sec-action="quarantine" data-node-id="${escapeHtml(n.nodeId)}" class="sec-node-action px-2 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/35 hover:bg-rose-500/30 cursor-pointer">Quarantine</button>`;
+
+          return `
+            <tr class="hover:bg-slate-900/50">
+              <td class="py-2 pr-2 font-bold text-white">${escapeHtml(n.nodeId)}</td>
+              <td class="py-2 pr-2">
+                <div class="flex items-center gap-2">
+                  <div class="w-16 h-1.5 rounded bg-slate-800 overflow-hidden">
+                    <div class="h-full ${barColor}" style="width:${n.trustScore}%"></div>
+                  </div>
+                  <span class="text-slate-200">${n.trustScore}</span>
+                </div>
+              </td>
+              <td class="py-2 pr-2">
+                <span class="px-1.5 py-0.5 rounded border text-[10px] font-bold ${pillCls}">${escapeHtml(n.securityState)}</span>
+              </td>
+              <td class="py-2 pr-2 text-slate-300">${escapeHtml(n.attackType || 'NONE')} (${n.blockedCount ?? 0})</td>
+              <td class="py-2 text-right">${actionBtn}</td>
+            </tr>
+          `;
+        }).join('');
+
+        tbody.querySelectorAll('.sec-node-action').forEach((btn) => {
+          btn.addEventListener('click', async () => {
+            const action = btn.getAttribute('data-sec-action');
+            const nodeId = btn.getAttribute('data-node-id');
+            try {
+              const res = await fetch(`/api/security/${action}/${encodeURIComponent(nodeId)}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({})
+              });
+              if (res.ok) {
+                const data = await res.json();
+                if (data.status) this.renderSecurityStatus(data.status);
+                await this.fetchAndRenderLiveNodes();
+              }
+            } catch (err) {
+              console.warn('[FogSecurity] Action error:', err.message);
+            }
+          });
+        });
+      }
+    }
+
+    // Security Incidents Feed
+    const incList = status.incidents || [];
+    this.setText('secIncidentsCount', `${incList.length} Events`);
+    const feedEl = document.getElementById('secIncidentsFeed');
+    if (feedEl) {
+      if (incList.length === 0) {
+        feedEl.innerHTML = '<div class="text-slate-500">Clean telemetry — zero malicious incidents recorded.</div>';
+      } else {
+        feedEl.innerHTML = incList.slice(0, 8).map((inc) => {
+          const t = inc.timestamp ? new Date(inc.timestamp).toLocaleTimeString('en-GB') : '--:--:--';
+          return `
+            <div class="p-2 rounded bg-dark-900/90 border border-rose-500/20 flex items-start justify-between gap-2">
+              <span class="text-rose-300">[${t}] <b>${escapeHtml(inc.nodeId)}</b> &bull; ${escapeHtml(inc.attackType)} (${escapeHtml(inc.securityState)}) — ${escapeHtml(inc.reason || '')}</span>
+              <span class="text-slate-400 flex-shrink-0">Trust ${inc.trustScore}</span>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
+    // Update ACO Charts
+    if (this.secAcoChart && Array.isArray(bench.featureWeights)) {
+      this.secAcoChart.data.labels = bench.featureWeights.map(f => `${f.id.toUpperCase()} ${f.label}`);
+      this.secAcoChart.data.datasets[0].data = bench.featureWeights.map(f => f.weight);
+      this.secAcoChart.data.datasets[0].backgroundColor = bench.featureWeights.map(f =>
+        f.selected ? 'rgba(16, 185, 129, 0.85)' : 'rgba(100, 116, 139, 0.45)'
+      );
+      this.secAcoChart.data.datasets[0].borderColor = bench.featureWeights.map(f =>
+        f.selected ? '#10b981' : '#64748b'
+      );
+      this.secAcoChart.update('none');
+      this.setText('secSelectedFeatCount', `Top ${(bench.selectedFeatures || []).length} Selected`);
+    }
+
+    if (this.secMetricsChart && bench.acoMetrics && bench.baselineMetrics) {
+      const a = bench.acoMetrics;
+      const b = bench.baselineMetrics;
+      this.secMetricsChart.data.datasets[0].data = [a.precision || 0, a.recall || 0, a.f1 || 0, a.falsePositiveRate || 0];
+      this.secMetricsChart.data.datasets[1].data = [b.precision || 0, b.recall || 0, b.f1 || 0, b.falsePositiveRate || 0];
+      this.secMetricsChart.update('none');
+      this.setText('secEvalLatencyBadge', `Eval: ${a.meanEvalMs ?? '--'} ms/pkt`);
+    }
+  }
+
+  // =========================================================================
+  // PHASE E: LIVE VEHICLE & PUBLIC TRANSIT GPS TRACKING MODULE
+  // =========================================================================
+
+  initTransitTrackingModule() {
+    const mapStepBtn = document.getElementById('mapStepTransitBtn');
+    const mapAutoBtn = document.getElementById('mapAutoTransitBtn');
+    const secStepBtn = document.getElementById('transitStepBtn');
+    const secAutoBtn = document.getElementById('transitAutoToggleBtn');
+    const hudTransitCard = document.getElementById('hudTransitCard');
+
+    if (hudTransitCard) {
+      hudTransitCard.addEventListener('click', () => {
+        const sec = document.getElementById('transitTrackingSection');
+        if (sec) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    const triggerTransitAction = async (action, btn) => {
+      if (btn) btn.disabled = true;
+      try {
+        const res = await fetch('/api/transit/simulate', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, intervalMs: 2000 })
+        });
+        if (res.ok) {
+          const summary = await res.json();
+          this.renderTransitFleet(summary);
+        }
+      } catch (err) {
+        console.warn('[Transit] Action error:', err.message);
+      } finally {
+        if (btn) btn.disabled = false;
+      }
+    };
+
+    if (mapStepBtn) mapStepBtn.addEventListener('click', () => triggerTransitAction('step', mapStepBtn));
+    if (secStepBtn) secStepBtn.addEventListener('click', () => triggerTransitAction('step', secStepBtn));
+
+    const toggleAuto = (btn) => {
+      const nextAction = this.latestTransitFleet?.autoTrackingActive ? 'stop' : 'start';
+      triggerTransitAction(nextAction, btn);
+    };
+    if (mapAutoBtn) mapAutoBtn.addEventListener('click', () => toggleAuto(mapAutoBtn));
+    if (secAutoBtn) secAutoBtn.addEventListener('click', () => toggleAuto(secAutoBtn));
+
+    // Citizen Stop-Level ETA & Simulation Scenario Controls
+    const stopSelect = document.getElementById('citizenStopSelect');
+    const pickBtn = document.getElementById('citizenPickLocationBtn');
+    const clearBtn = document.getElementById('citizenClearPinBtn');
+
+    if (stopSelect) {
+      stopSelect.addEventListener('change', () => {
+        this.citizenTarget = { stopKey: stopSelect.value, lat: null, lon: null };
+        if (clearBtn) clearBtn.classList.add('hidden');
+        this.fetchCitizenEta();
+      });
+    }
+
+    if (clearBtn) {
+      clearBtn.addEventListener('click', () => {
+        this.citizenTarget.lat = null;
+        this.citizenTarget.lon = null;
+        clearBtn.classList.add('hidden');
+        this.mapLayers?.transitLayer?.clearCitizenTarget();
+        this.fetchCitizenEta();
+      });
+    }
+
+    if (pickBtn) {
+      pickBtn.addEventListener('click', () => {
+        this.isPickingCitizenLocation = !this.isPickingCitizenLocation;
+        pickBtn.textContent = this.isPickingCitizenLocation ? 'Click Map Now...' : 'Pick on Map';
+        pickBtn.classList.toggle('bg-emerald-500/25', this.isPickingCitizenLocation);
+        pickBtn.classList.toggle('text-emerald-300', this.isPickingCitizenLocation);
+        if (this.isPickingCitizenLocation) {
+          document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      });
+    }
+
+    this.mapManager?.onLoad(() => {
+      const map = this.mapManager.getMap();
+      if (!map) return;
+      map.on('click', (e) => {
+        if (!this.isPickingCitizenLocation) return;
+        this.isPickingCitizenLocation = false;
+        if (pickBtn) {
+          pickBtn.textContent = 'Pick on Map';
+          pickBtn.classList.remove('bg-emerald-500/25', 'text-emerald-300');
+        }
+        this.citizenTarget = { stopKey: null, lat: e.lngLat.lat, lon: e.lngLat.lng };
+        if (clearBtn) clearBtn.classList.remove('hidden');
+        this.fetchCitizenEta();
+      });
+    });
+
+    window.addEventListener('smartcity:stop-selected', (evt) => {
+      const stopKey = evt.detail?.stopKey;
+      if (stopKey) {
+        this.citizenTarget = { stopKey, lat: null, lon: null };
+        if (stopSelect) stopSelect.value = stopKey;
+        if (clearBtn) clearBtn.classList.add('hidden');
+        this.fetchCitizenEta();
+      }
+    });
+
+    document.querySelectorAll('.transit-scenario-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const scenario = btn.getAttribute('data-transit-scenario') || 'normal';
+        try {
+          const res = await fetch('/api/transit/simulate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action: 'scenario', scenario })
+          });
+          if (res.ok) {
+            const summary = await res.json();
+            this.renderTransitFleet(summary);
+          }
+        } catch (err) {
+          console.warn('[Transit] Scenario error:', err.message);
+        }
+      });
+    });
+
+    this.connectTransitStream();
+    this.fetchCitizenEta();
+  }
+
+  async fetchCitizenEta() {
+    try {
+      const t = this.citizenTarget || {};
+      let url = '/api/transit/eta';
+      if (typeof t.lat === 'number' && typeof t.lon === 'number') {
+        url += `?lat=${encodeURIComponent(t.lat)}&lon=${encodeURIComponent(t.lon)}`;
+      } else if (t.stopKey) {
+        url += `?stopKey=${encodeURIComponent(t.stopKey)}`;
+      }
+      const res = await fetch(url, { cache: 'no-store' });
+      if (res.ok) {
+        const payload = await res.json();
+        this.renderCitizenEta(payload);
+      }
+    } catch (_) {}
+  }
+
+  renderCitizenEta(payload) {
+    if (!payload || !payload.targetStop) return;
+    const stop = payload.targetStop;
+    const walk = payload.walking || {};
+    const scen = payload.scenario || {};
+
+    const sumEl = document.getElementById('citizenEtaSummary');
+    if (sumEl) {
+      const walkNote = payload.citizenLocation
+        ? ` | Your Pin: ${payload.citizenLocation.lat.toFixed(4)}, ${payload.citizenLocation.lon.toFixed(4)} → Walk ${walk.distanceKm} km (${walk.walkText})`
+        : '';
+      sumEl.textContent = `Target Stop: ${stop.name} (${stop.routeId}) • Scenario: ${scen.label || 'Normal'}${walkNote}`;
+    }
+
+    if (this.mapLayers?.transitLayer) {
+      this.mapLayers.transitLayer.setCitizenTarget({
+        citizenLocation: payload.citizenLocation,
+        targetStop: stop
+      });
+    }
+
+    const cardsEl = document.getElementById('citizenEtaCards');
+    if (cardsEl) {
+      const arrivals = payload.arrivals || [];
+      cardsEl.innerHTML = arrivals.map((a) => {
+        const catchBadge = payload.citizenLocation
+          ? (a.catchable
+            ? '<span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 text-[10px] font-bold">CATCHABLE ✓</span>'
+            : '<span class="px-1.5 py-0.5 rounded bg-rose-500/20 text-rose-300 text-[10px] font-bold">TOO CLOSE</span>')
+          : '';
+        const borderCls = a.delayed ? 'border-rose-500/45' : 'border-sky-500/30';
+        return `
+          <div class="p-3 rounded-lg bg-dark-900/90 border ${borderCls} space-y-1.5">
+            <div class="flex items-center justify-between">
+              <span class="font-bold text-xs text-white">🚌 ${escapeHtml(a.vehicleId)} &bull; ${escapeHtml(a.status)}</span>
+              <span class="font-mono text-sm font-extrabold ${a.delayed ? 'text-rose-400' : 'text-emerald-400'}">${escapeHtml(a.etaText)}</span>
+            </div>
+            <div class="text-[11px] font-mono text-slate-300 flex justify-between">
+              <span>${a.stopsAway} stop(s) &bull; ${a.routeDistanceKm} km</span>
+              <span>${a.seatsAvailable} seats free</span>
+            </div>
+            <div class="flex items-center justify-between text-[10px] text-slate-400 font-mono">
+              <span>Speed: ${a.speedKmh} km/h</span>
+              ${catchBadge}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+  }
+
+  connectTransitStream() {
+    if (this.transitEventSource) {
+      this.transitEventSource.close();
+      this.transitEventSource = null;
+    }
+
+    const statusEl = document.getElementById('transitStreamStatusText');
+    if (typeof EventSource === 'undefined') {
+      if (statusEl) statusEl.textContent = 'POLLING';
+      this.fetchTransitFallback();
+      return;
+    }
+
+    const es = new EventSource('/api/transit/stream');
+    this.transitEventSource = es;
+
+    es.addEventListener('transit', (evt) => {
+      try {
+        const data = JSON.parse(evt.data);
+        if (statusEl) statusEl.textContent = data.autoTrackingActive ? 'AUTO GPS STREAMING' : 'BUS SSE LIVE';
+        this.renderTransitFleet(data);
+      } catch (_) {}
+    });
+
+    es.onerror = () => {
+      if (statusEl) statusEl.textContent = 'REST FALLBACK';
+      es.close();
+      this.transitEventSource = null;
+      this.fetchTransitFallback();
+    };
+  }
+
+  async fetchTransitFallback() {
+    try {
+      const res = await fetch('/api/transit/vehicles', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        this.renderTransitFleet(data);
+      }
+    } catch (_) {}
+  }
+
+  renderTransitFleet(summary) {
+    if (!summary || !Array.isArray(summary.vehicles)) return;
+    this.latestTransitFleet = summary;
+
+    if (this.mapLayers) {
+      this.mapLayers.updateTransitFleet(summary);
+    }
+
+    const totals = summary.totals || {};
+    this.setText('mapTransitCountBadge', String(totals.activeBuses ?? summary.vehicles.length));
+
+    // Populate stop selector once
+    const stopSelect = document.getElementById('citizenStopSelect');
+    if (stopSelect && Array.isArray(summary.stops) && stopSelect.options.length <= 1) {
+      stopSelect.innerHTML = summary.stops.map((s) =>
+        `<option value="${escapeHtml(s.stopKey)}">${escapeHtml(s.routeId)} • ${escapeHtml(s.name)}</option>`
+      ).join('');
+      if (this.citizenTarget?.stopKey) stopSelect.value = this.citizenTarget.stopKey;
+    }
+
+    // Update active scenario button highlight
+    const activeScen = summary.scenario?.id || 'normal';
+    document.querySelectorAll('.transit-scenario-btn').forEach((btn) => {
+      const sc = btn.getAttribute('data-transit-scenario');
+      const isAct = sc === activeScen;
+      btn.className = isAct
+        ? 'transit-scenario-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 cursor-pointer'
+        : 'transit-scenario-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-amber-500/50 hover:text-white cursor-pointer';
+    });
+
+    // Update ETA evaluation accuracy badge
+    const acc = summary.etaAccuracy || {};
+    if (acc.sampleCount > 0) {
+      this.setText('transitEtaAccuracyBadge', `Simulated ETA MAE: ${acc.maeSeconds}s | RMSE: ${acc.rmseSeconds}s (${acc.sampleCount} stops)`);
+    }
+
+    // Refresh Citizen Arrival Board in sync with SSE fleet movement
+    this.fetchCitizenEta();
+    this.setText(
+      'transitTotalsBadge',
+      `Active: ${totals.activeBuses ?? 0} Buses • Avg ${totals.avgSpeedKmh ?? '--'} km/h • ${totals.totalPassengers ?? 0} Riders`
+    );
+
+    const isRunning = Boolean(summary.autoTrackingActive);
+    this.setText('mapAutoTransitLabel', isRunning ? 'Pause Buses' : 'Auto-Track');
+    this.setText('transitAutoToggleText', isRunning ? 'Pause Auto-Track' : 'Start Live Auto-Track');
+    const mapAutoBtn = document.getElementById('mapAutoTransitBtn');
+    if (mapAutoBtn) {
+      mapAutoBtn.className = isRunning
+        ? 'px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-500/30 transition flex items-center gap-1.5 shadow-sm cursor-pointer'
+        : 'px-2 sm:px-3 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-purple-500 hover:text-white transition flex items-center gap-1.5 shadow-sm cursor-pointer';
+    }
+
+    const grid = document.getElementById('transitFleetGrid');
+    if (grid) {
+      grid.innerHTML = summary.vehicles.map((v) => {
+        const stCls = v.status === 'CROWDED'
+          ? 'bg-amber-500/15 text-amber-300 border-amber-500/35'
+          : (v.status === 'EXPRESS'
+            ? 'bg-purple-500/15 text-purple-300 border-purple-500/35'
+            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35');
+        const loadColor = v.occupancyPct >= 80 ? 'bg-amber-400' : 'bg-sky-400';
+
+        return `
+          <div class="p-4 rounded-xl bg-dark-950/60 border border-slate-800 space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div>
+                <div class="text-sm font-bold text-white flex items-center gap-1.5">
+                  <span>🚌 ${escapeHtml(v.vehicleId)}</span>
+                  <span class="text-[10px] font-mono text-slate-400">(${escapeHtml(v.routeId)})</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(v.routeName)}</div>
+              </div>
+              <span class="px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold ${stCls}">${escapeHtml(v.status)}</span>
+            </div>
+
+            <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800/90 text-xs space-y-1">
+              <div class="flex items-center justify-between">
+                <span class="text-slate-400">Next Stop</span>
+                <span class="font-semibold text-sky-300">${escapeHtml(v.nextStopName)}</span>
+              </div>
+              <div class="flex items-center justify-between font-mono text-[11px]">
+                <span class="text-slate-400">Live ETA</span>
+                <span class="text-emerald-400 font-bold">${escapeHtml(v.etaText)} (${v.distanceToNextKm} km)</span>
+              </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2 text-center font-mono text-[11px]">
+              <div class="p-1.5 rounded bg-dark-900/70">
+                <div class="text-[9px] text-slate-500">SPEED</div>
+                <div class="font-bold text-white">${v.speedKmh} km/h</div>
+              </div>
+              <div class="p-1.5 rounded bg-dark-900/70">
+                <div class="text-[9px] text-slate-500">HEADING</div>
+                <div class="font-bold text-white">${v.headingDeg}°</div>
+              </div>
+              <div class="p-1.5 rounded bg-dark-900/70">
+                <div class="text-[9px] text-slate-500">RIDERS</div>
+                <div class="font-bold text-white">${v.passengers}/${v.capacity}</div>
+              </div>
+            </div>
+
+            <div class="space-y-1">
+              <div class="flex justify-between text-[10px] font-mono text-slate-400">
+                <span>GPS: ${Number(v.lat).toFixed(4)}, ${Number(v.lon).toFixed(4)}</span>
+                <span>Load ${v.occupancyPct}%</span>
+              </div>
+              <div class="w-full h-1.5 rounded bg-slate-800 overflow-hidden">
+                <div class="h-full ${loadColor}" style="width:${v.occupancyPct}%"></div>
+              </div>
+            </div>
+
+            <button type="button" data-bus-lat="${v.lat}" data-bus-lon="${v.lon}" class="transit-locate-btn w-full py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 hover:text-white transition cursor-pointer">
+              Locate on Urban Map
+            </button>
+          </div>
+        `;
+      }).join('');
+
+      grid.querySelectorAll('.transit-locate-btn').forEach((btn) => {
+        btn.addEventListener('click', () => {
+          const lat = parseFloat(btn.getAttribute('data-bus-lat'));
+          const lon = parseFloat(btn.getAttribute('data-bus-lon'));
+          const map = this.mapManager?.getMap();
+          if (map && Number.isFinite(lat) && Number.isFinite(lon)) {
+            document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            map.flyTo({ center: [lon, lat], zoom: 14.5, essential: true });
+          }
+        });
+      });
+    }
+  }
+
+  // =========================================================================
+  // PHASE F: HEALTHCARE SERVICES & EMERGENCY RESPONSE MODULE
+  // =========================================================================
+
+  initHealthcareModule() {
+    const hudHealthCard = document.getElementById('hudHealthcareCard');
+    const refreshBtn = document.getElementById('healthRefreshBtn');
+    const sosBtn = document.getElementById('healthPreviewSosBtn');
+
+    if (hudHealthCard) {
+      hudHealthCard.addEventListener('click', () => {
+        document.getElementById('healthcareEmergencySection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      });
+    }
+
+    document.querySelectorAll('.health-place-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const placeId = btn.getAttribute('data-health-place') || 'anand_center';
+        await this.fetchHealthcareNearby({ placeId });
+        const loc = this.healthcareState.latestPayload?.location;
+        if (loc && this.mapManager) {
+          this.mapManager.flyTo(loc.lon, loc.lat, 13.5);
+        }
+      });
+    });
+
+    document.querySelectorAll('.health-filter-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        this.healthcareState.filter = btn.getAttribute('data-health-filter') || 'hospitals';
+        this.renderHealthcarePayload(this.healthcareState.latestPayload);
+      });
+    });
+
+    if (refreshBtn) {
+      refreshBtn.addEventListener('click', () => {
+        this.fetchHealthcareNearby({ ...this.healthcareState, refresh: true });
+      });
+    }
+
+    if (sosBtn) {
+      sosBtn.addEventListener('click', async () => {
+        sosBtn.disabled = true;
+        try {
+          const res = await fetch('/api/healthcare/sos-preview', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              placeId: this.healthcareState.placeId !== 'custom' ? this.healthcareState.placeId : undefined,
+              lat: this.healthcareState.lat,
+              lon: this.healthcareState.lon,
+              name: this.healthcareState.name,
+              incidentType: 'medical'
+            })
+          });
+          if (res.ok) {
+            const data = await res.json();
+            if (data.nearby) {
+              this.healthcareState.latestPayload = data.nearby;
+              this.renderHealthcarePayload(data.nearby);
+            }
+            const d = data.dispatch;
+            if (d?.origin && d?.responder) {
+              this.mapLayers?.healthcareLayer?.setDispatchRoute(d.origin, d.responder);
+              const banner = document.getElementById('healthHazardBanner');
+              if (banner) {
+                banner.classList.remove('hidden');
+                banner.innerHTML = `
+                  <span>🚨 <b>108 Emergency Dispatch Route Active:</b> From <b>${escapeHtml(d.origin.name)}</b> → <b>${escapeHtml(d.responder.name)}</b> (${d.responder.distanceKm} km, ~${d.responder.ambulanceEtaMin} min drive)</span>
+                  <button type="button" onclick="this.parentElement.classList.add('hidden')" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40 cursor-pointer">Dismiss</button>
+                `;
+              }
+              document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              this.mapManager?.flyTo(d.responder.lon, d.responder.lat, 14);
+            }
+          }
+        } catch (err) {
+          console.warn('[Healthcare] SOS preview error:', err.message);
+        } finally {
+          sosBtn.disabled = false;
+        }
+      });
+    }
+
+    this.fetchHealthcareNearby({ placeId: 'anand_center' });
+  }
+
+  async fetchHealthcareNearby(opts = {}) {
+    const icon = document.getElementById('healthRefreshIcon');
+    if (icon) icon.classList.add('animate-spin');
+    try {
+      const params = new URLSearchParams();
+      if (opts.placeId && opts.placeId !== 'custom') {
+        params.set('placeId', opts.placeId);
+      } else if (typeof opts.lat === 'number' && typeof opts.lon === 'number') {
+        params.set('lat', String(opts.lat));
+        params.set('lon', String(opts.lon));
+        if (opts.name) params.set('name', opts.name);
+      } else {
+        params.set('placeId', 'anand_center');
+      }
+      if (opts.refresh) params.set('refresh', 'true');
+      const liveSpeed = this.latestData?.traffic?.currentSpeed;
+      if (Number.isFinite(liveSpeed) && liveSpeed > 8) {
+        params.set('speedKmh', String(liveSpeed));
+      }
+
+      const res = await fetch(`/api/healthcare/nearby?${params.toString()}`, { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        this.healthcareState.placeId = data.location?.placeId || 'custom';
+        this.healthcareState.lat = data.location?.lat ?? 22.5645;
+        this.healthcareState.lon = data.location?.lon ?? 72.9289;
+        this.healthcareState.name = data.location?.name || 'Anand City Center';
+        this.healthcareState.latestPayload = data;
+        this.renderHealthcarePayload(data);
+      }
+    } catch (err) {
+      console.warn('[Healthcare] Fetch error:', err.message);
+    } finally {
+      if (icon) icon.classList.remove('animate-spin');
+    }
+  }
+
+  renderHealthcareHazardBanner(unifiedData) {
+    const banner = document.getElementById('healthHazardBanner');
+    if (!banner || !unifiedData) return;
+    const gasAlert = Boolean(unifiedData.firebaseSensor?.gas?.isAlert) ||
+      (unifiedData.liveNodes?.nodes || []).some(n => n.sensors?.gasAlert && n.securityState !== 'QUARANTINED');
+    const nearFire = this.healthcareState.latestPayload?.nearestEmergency?.fireStation;
+    const nearHosp = this.healthcareState.latestPayload?.nearestEmergency?.hospital;
+    if (gasAlert && nearFire && nearHosp) {
+      banner.classList.remove('hidden');
+      banner.innerHTML = `
+        <span>⚠️ <b>Active MQ-2 Gas Alert Detected:</b> Emergency Hazmat Call <b>101</b> (${escapeHtml(nearFire.name)}, ${nearFire.distanceKm} km) • Medical Support <b>108</b> (${escapeHtml(nearHosp.name)}, ~${nearHosp.ambulanceEtaMin} min)</span>
+      `;
+    }
+  }
+
+  renderHealthcarePayload(data) {
+    if (!data) return;
+
+    this.mapLayers?.updateHealthcareData(data);
+
+    const srcBadge = document.getElementById('healthSourceBadge');
+    if (srcBadge) {
+      srcBadge.textContent = data.source === 'overpass-live'
+        ? `OVERPASS LIVE (${data.queryMs}ms)`
+        : 'VERIFIED LOCAL FALLBACK';
+    }
+
+    const activePlaceId = data.location?.placeId || 'custom';
+    document.querySelectorAll('.health-place-btn').forEach((btn) => {
+      const pid = btn.getAttribute('data-health-place');
+      const act = pid === activePlaceId;
+      btn.className = act
+        ? 'health-place-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/40 cursor-pointer'
+        : 'health-place-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-dark-800 text-slate-300 border border-slate-700 hover:border-rose-500/50 hover:text-white cursor-pointer';
+    });
+
+    this.setText(
+      'healthActiveLocationLabel',
+      `Active Place: ${data.location?.name || '--'} (${Number(data.location?.lat || 0).toFixed(4)}, ${Number(data.location?.lon || 0).toFixed(4)})`
+    );
+
+    const counts = data.counts || {};
+    this.setText('healthCountAll', String(counts.hospitals ?? 0));
+    this.setText('healthCountTrauma', String(counts.emergency24x7 ?? 0));
+    this.setText('healthCountResponders', String((counts.policeStations ?? 0) + (counts.fireStations ?? 0)));
+
+    const nearH = data.nearestEmergency?.hospital;
+    if (nearH) {
+      this.setText('healthNearestSummary', `Nearest 24x7 Hospital: ${nearH.name} (${nearH.distanceKm} km • ~${nearH.ambulanceEtaMin} min)`);
+    }
+
+    // Emergency Helplines Grid
+    const helpGrid = document.getElementById('healthHelplinesGrid');
+    if (helpGrid && Array.isArray(data.emergencyHelplines)) {
+      helpGrid.innerHTML = data.emergencyHelplines.map((h) => `
+        <div class="p-2.5 rounded-xl bg-dark-950/70 border border-slate-800 hover:border-rose-500/40 transition block">
+          <div class="flex items-center justify-between">
+            <span class="text-base font-extrabold font-mono text-rose-400">${escapeHtml(h.number)}</span>
+            <span class="text-[9px] font-bold uppercase px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">${escapeHtml(h.category)}</span>
+          </div>
+          <div class="text-xs font-bold text-slate-200 mt-1 truncate">${escapeHtml(h.title)}</div>
+          <div class="text-[10px] text-slate-500 truncate">${escapeHtml(h.sla)}</div>
+        </div>
+      `).join('');
+    }
+
+    // Filter tabs highlight
+    const activeFilter = this.healthcareState.filter || 'hospitals';
+    document.querySelectorAll('.health-filter-btn').forEach((btn) => {
+      const f = btn.getAttribute('data-health-filter');
+      btn.className = f === activeFilter
+        ? 'health-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 cursor-pointer'
+        : 'health-filter-btn px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white cursor-pointer';
+    });
+
+    // Facilities Grid
+    const facGrid = document.getElementById('healthcareFacilitiesGrid');
+    if (facGrid) {
+      let items = [];
+      if (activeFilter === 'emergency24x7') {
+        items = (data.hospitals || []).filter(h => h.emergency24x7);
+      } else if (activeFilter === 'responders') {
+        items = [...(data.fireStations || []), ...(data.policeStations || [])].sort((a, b) => a.distanceKm - b.distanceKm);
+      } else {
+        items = data.hospitals || [];
+      }
+
+      if (items.length === 0) {
+        facGrid.innerHTML = '<div class="col-span-full p-4 rounded-xl bg-dark-950/60 border border-slate-800 text-xs text-slate-400">No matching facilities found within radius for this category.</div>';
+      } else {
+        facGrid.innerHTML = items.map((item) => {
+          const icon = item.category === 'fire_station' ? '🚒' : (item.category === 'police' ? '🚓' : (item.emergency24x7 ? '🏥' : '🩺'));
+          const pillCls = item.emergency24x7
+            ? 'bg-rose-500/15 text-rose-300 border-rose-500/35'
+            : 'bg-emerald-500/15 text-emerald-300 border-emerald-500/35';
+          const badgeTxt = item.category === 'fire_station' ? 'FIRE' : (item.category === 'police' ? 'POLICE' : (item.emergency24x7 ? '24x7 EMERGENCY' : 'CLINIC'));
+
+          return `
+            <div class="p-4 rounded-xl bg-dark-950/60 border border-slate-800 space-y-2.5 flex flex-col justify-between">
+              <div class="space-y-2">
+                <div class="flex items-start justify-between gap-2">
+                  <div class="text-sm font-bold text-white leading-snug">${icon} ${escapeHtml(item.name)}</div>
+                  <span class="px-2 py-0.5 rounded-full border text-[10px] font-mono font-bold flex-shrink-0 ${pillCls}">${badgeTxt}</span>
+                </div>
+                <div class="text-[11px] text-slate-400">${escapeHtml(item.address || '')}</div>
+              </div>
+
+              <div class="space-y-2.5 pt-1">
+                <div class="grid grid-cols-3 gap-1.5 text-center font-mono text-[11px]">
+                  <div class="p-1.5 rounded bg-dark-900/80">
+                    <div class="text-[9px] text-slate-500">DISTANCE</div>
+                    <div class="font-bold text-white">${item.distanceKm} km</div>
+                  </div>
+                  <div class="p-1.5 rounded bg-dark-900/80">
+                    <div class="text-[9px] text-slate-500">DRIVE ETA</div>
+                    <div class="font-bold text-emerald-400">~${item.ambulanceEtaMin} min</div>
+                  </div>
+                  <div class="p-1.5 rounded bg-dark-900/80">
+                    <div class="text-[9px] text-slate-500">CONTACT</div>
+                    <div class="font-bold text-sky-300 truncate">${escapeHtml(item.phone || '108')}</div>
+                  </div>
+                </div>
+                <button type="button" data-facility-id="${escapeHtml(item.id)}" class="health-locate-btn w-full py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 hover:text-white transition cursor-pointer">
+                  Locate on Map
+                </button>
+              </div>
+            </div>
+          `;
+        }).join('');
+
+        facGrid.querySelectorAll('.health-locate-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const id = btn.getAttribute('data-facility-id');
+            document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            this.mapLayers?.healthcareLayer?.focusFacility(id);
+          });
+        });
+      }
     }
   }
 }

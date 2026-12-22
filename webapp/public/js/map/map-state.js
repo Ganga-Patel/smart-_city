@@ -17,7 +17,11 @@ export class SmartCityMapState {
       weather: true,
       temperature: true,
       traffic: true,
-      airQuality: true
+      airQuality: true,
+      espNodes: true,
+      parking: true,
+      transit: true,
+      healthcare: true
     };
     this.isFullscreen = false;
     this.listeners = {

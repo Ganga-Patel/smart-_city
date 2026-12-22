@@ -4,7 +4,7 @@ import { MaterialCommunityIcons } from '@expo/vector-icons';
 import { Colors } from '../constants/Colors';
 import ClimateChart from '../components/ClimateChart';
 
-export default function AnalyticsScreen({ history, telemetry }) {
+export default function AnalyticsScreen({ history, telemetry, forecast }) {
   const temps = history.map(h => h.temperature);
   const hums = history.map(h => h.humidity);
   
@@ -15,6 +15,9 @@ export default function AnalyticsScreen({ history, telemetry }) {
   const minHum = hums.length > 0 ? Math.min(...hums).toFixed(0) : '--';
   const maxHum = hums.length > 0 ? Math.max(...hums).toFixed(0) : '--';
   const avgHum = hums.length > 0 ? (hums.reduce((a, b) => a + b, 0) / hums.length).toFixed(0) : '--';
+
+  const lastFc = forecast?.forecast?.[forecast.forecast.length - 1];
+  const fcMetrics = forecast?.metrics?.primaryModel;
 
   return (
     <ScrollView style={styles.container} contentContainerStyle={styles.content}>
@@ -101,6 +104,30 @@ export default function AnalyticsScreen({ history, telemetry }) {
             </View>
           </View>
         </View>
+
+        {/* Predictive Analytics Summary (Phase D) */}
+        {forecast && (
+          <View style={styles.statCard}>
+            <View style={styles.statHeader}>
+              <MaterialCommunityIcons name="chart-line" size={20} color="#a855f7" />
+              <Text style={styles.statTitle}>Predictive Forecast (+{forecast.forecastHorizon || '6h'})</Text>
+            </View>
+            <View style={styles.statRow}>
+              <View style={styles.statCol}>
+                <Text style={styles.statLabel}>Predicted</Text>
+                <Text style={styles.statValue}>{lastFc ? `${lastFc.predicted}${forecast.unit || '°C'}` : '--'}</Text>
+              </View>
+              <View style={styles.statCol}>
+                <Text style={styles.statLabel}>Weather API</Text>
+                <Text style={styles.statValue}>{lastFc?.weatherApiForecast != null ? `${lastFc.weatherApiForecast}°C` : '--'}</Text>
+              </View>
+              <View style={styles.statCol}>
+                <Text style={styles.statLabel}>MAE / RMSE</Text>
+                <Text style={styles.statValue}>{fcMetrics ? `${fcMetrics.mae}/${fcMetrics.rmse}` : '--'}</Text>
+              </View>
+            </View>
+          </View>
+        )}
       </View>
     </ScrollView>
   );
