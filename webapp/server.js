@@ -4,7 +4,6 @@ const { initializeApp, cert } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const smartcityService = require('./smartcity-service');
 const mapplsTrafficService = require('./mappls-traffic-service');
-const olaMapsTrafficService = require('./ola-maps-traffic-service');
 const forecastingService = require('./forecasting-service');
 const realtimePredictiveService = require('./realtime-predictive-service');
 const fogGatewayService = require('./fog-gateway-service');
@@ -334,8 +333,7 @@ app.get('/api/location/weather', async (req, res) => {
   }
 
   // Cache key rounded to 2 decimals (~1.1 km resolution)
-  const providerTag = olaMapsTrafficService.isOlaActive() ? 'ola' : 'mappls';
-  const cacheKey = `${providerTag}:${lat.toFixed(2)},${lon.toFixed(2)}`;
+  const cacheKey = `${lat.toFixed(2)},${lon.toFixed(2)}`;
   const cached = locationWeatherCache.get(cacheKey);
   if (cached && (Date.now() - cached.timestamp < LOCATION_WEATHER_TTL_MS)) {
     return res.json(cached.data);
@@ -415,10 +413,7 @@ app.get('/api/location/weather', async (req, res) => {
     };
 
     // 3. Urban Traffic Mobility Payload (Worldwide Corridor Telemetry)
-    const activeTrafficService = olaMapsTrafficService.isOlaActive()
-      ? olaMapsTrafficService
-      : mapplsTrafficService;
-    const trafficPayload = await activeTrafficService.fetchTrafficForLocation(lat, lon, name);
+    const trafficPayload = await mapplsTrafficService.fetchTrafficForLocation(lat, lon, name);
 
     // 4. Solar & Lunar Ephemeris Payload
     const astronomyPayload = smartcityService.computeAstronomy(wRes.daily, new Date());
@@ -1048,19 +1043,6 @@ app.post('/api/healthcare/sos-preview', async (req, res) => {
     res.json(data);
   } catch (err) {
     res.status(400).json({ success: false, error: err.message });
-  }
-});
-
-// Temporary standalone Ola Maps (Ola India) test endpoint
-app.get('/api/traffic/test-ola', async (req, res) => {
-  const lat = req.query.lat !== undefined ? parseFloat(req.query.lat) : 22.5645;
-  const lon = req.query.lon !== undefined ? parseFloat(req.query.lon) : 72.9289;
-  const name = req.query.name ? String(req.query.name).trim() : smartcityService.FIXED_LOCATION;
-  try {
-    const data = await olaMapsTrafficService.fetchTrafficForLocation(lat, lon, name);
-    res.json(data);
-  } catch (err) {
-    res.status(500).json({ success: false, provider: 'ola', error: err.message });
   }
 });
 

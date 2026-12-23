@@ -14,7 +14,6 @@
 const fs = require('fs');
 const path = require('path');
 const mapplsTrafficService = require('./mappls-traffic-service');
-const olaMapsTrafficService = require('./ola-maps-traffic-service');
 const forecastingService = require('./forecasting-service');
 const realtimePredictiveService = require('./realtime-predictive-service');
 const fogGatewayService = require('./fog-gateway-service');
@@ -535,10 +534,7 @@ function normalizeFirebaseData(raw) {
 async function fetchAnandTrafficData(config) {
   const ANAND_LAT = 22.5645;
   const ANAND_LON = 72.9289;
-  const activeService = olaMapsTrafficService.isOlaActive()
-    ? olaMapsTrafficService
-    : mapplsTrafficService;
-  return await activeService.fetchTrafficForLocation(ANAND_LAT, ANAND_LON, FIXED_LOCATION);
+  return await mapplsTrafficService.fetchTrafficForLocation(ANAND_LAT, ANAND_LON, FIXED_LOCATION);
 }
 
 /**

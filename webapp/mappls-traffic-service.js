@@ -373,25 +373,27 @@ async function fetchMapplsCorridorTraffic(token, lat, lon, locationName) {
   }
 
   // Query Mappls routing for each corridor concurrently
+  let lastError = null;
   const corridorPromises = corridorDefinitions.map(async (def) => {
     // Mappls route coordinates format: start_lon,start_lat;end_lon,end_lat
     const coords = `${def.start[0]},${def.start[1]};${def.end[0]},${def.end[1]}`;
 
-    // Priority candidate endpoints for Mappls REST API keys and OAuth tokens
+    // Priority candidate endpoints for Mappls access tokens and REST API keys
     const candidateUrls = [
-      `https://apis.mapmyindia.com/advancedmaps/v1/${token}/route_eta/driving/${coords}?region=ind&geometries=geojson&steps=true`,
-      `https://route.mappls.com/route/direction/route_traffic/driving/${coords}?access_token=${token}&geometries=geojson&steps=true&overview=full&annotations=speed,congestion,duration,distance`,
-      `https://route.mappls.com/route/direction/route_eta/driving/${coords}?access_token=${token}&geometries=geojson&steps=true`,
-      `https://apis.mapmyindia.com/advancedmaps/v1/${token}/route_adv/driving/${coords}?region=ind&geometries=geojson&steps=true`
+      { url: `https://route.mappls.com/route/direction/route_eta/driving/${coords}?access_token=${token}&geometries=geojson&steps=true`, useBearer: true },
+      { url: `https://apis.mapmyindia.com/advancedmaps/v1/${token}/route_eta/driving/${coords}?region=ind&geometries=geojson&steps=true`, useBearer: false },
+      { url: `https://route.mappls.com/route/direction/route_traffic/driving/${coords}?access_token=${token}&geometries=geojson&steps=true&overview=full&annotations=speed,congestion,duration,distance`, useBearer: true },
+      { url: `https://apis.mapmyindia.com/advancedmaps/v1/${token}/route_adv/driving/${coords}?region=ind&geometries=geojson&steps=true`, useBearer: false }
     ];
 
-    for (const url of candidateUrls) {
+    for (const candidate of candidateUrls) {
       try {
-        const res = await fetch(url, {
-          headers: {
-            'Accept': 'application/json',
-            'Authorization': `bearer ${token}`
-          },
+        const headers = { 'Accept': 'application/json' };
+        if (candidate.useBearer) {
+          headers['Authorization'] = `bearer ${token}`;
+        }
+        const res = await fetch(candidate.url, {
+          headers,
           signal: AbortSignal.timeout(6500)
         });
 
@@ -399,13 +401,28 @@ async function fetchMapplsCorridorTraffic(token, lat, lon, locationName) {
           const json = await res.json();
           const parsed = parseMapplsRouteResponse(json, def);
           if (parsed) return parsed;
+        } else {
+          const rawText = await res.text().catch(() => '');
+          let errorCode = null;
+          let errorDesc = rawText.slice(0, 200);
+          try {
+            const errJson = JSON.parse(rawText);
+            errorCode = errJson.error_code || errJson.error || null;
+            errorDesc = errJson.error_description || errJson.msg || errJson.message || errorDesc;
+          } catch (_) {}
+          // Prefer reporting quota/limit errors over secondary token-format errors
+          if (!lastError || errorCode === 'DAILY_LIMIT_EXHAUSTED') {
+            lastError = { status: res.status, errorCode, message: errorDesc };
+          }
         }
       } catch (err) {
-        // Try next candidate endpoint
+        if (!lastError) {
+          lastError = { status: 0, errorCode: 'NETWORK_ERROR', message: err.message };
+        }
       }
     }
 
-    console.warn(`[Mappls Traffic] All endpoints exhausted for corridor: ${def.name}`);
+    console.warn(`[Mappls Traffic] All endpoints exhausted for corridor: ${def.name}` + (lastError ? ` (${lastError.errorCode || lastError.status}: ${lastError.message})` : ''));
     return null;
   });
 
@@ -418,7 +435,7 @@ async function fetchMapplsCorridorTraffic(token, lat, lon, locationName) {
     }
   }
 
-  return activeCorridors;
+  return { corridors: activeCorridors, lastError };
 }
 
 /**
@@ -639,10 +656,12 @@ async function fetchTrafficForLocation(rawLat, rawLon, locationName = 'Indian Ur
 
   try {
     // Run Corridors and Events fetch in parallel
-    const [corridors, events] = await Promise.all([
+    const [corridorResult, events] = await Promise.all([
       fetchMapplsCorridorTraffic(token, lat, lon, locationName),
       fetchMapplsTrafficEvents(token, lat, lon)
     ]);
+    const corridors = corridorResult?.corridors || [];
+    const lastError = corridorResult?.lastError || null;
 
     // If real corridors were fetched from Mappls
     if (corridors && corridors.length > 0) {
@@ -687,7 +706,38 @@ async function fetchTrafficForLocation(rawLat, rawLon, locationName = 'Indian Ur
       return payload;
     }
 
-    // If corridors returned empty or API gave no routes for coordinates
+    // If all endpoints returned errors (e.g., DAILY_LIMIT_EXHAUSTED or Invalid Token), report honestly
+    if (lastError) {
+      const statusLabel = lastError.errorCode === 'DAILY_LIMIT_EXHAUSTED'
+        ? 'Mappls Daily Limit Exceeded'
+        : (lastError.status === 401 || lastError.status === 403)
+          ? `Mappls Auth Failed (${lastError.status})`
+          : `Mappls API Error (${lastError.status || 'Network'})`;
+
+      return {
+        success: false,
+        configured: true,
+        isRealData: false,
+        provider: 'mappls',
+        errorCode: lastError.errorCode,
+        location: locationName,
+        status: statusLabel,
+        statusMessage: lastError.message,
+        currentSpeed: null,
+        freeFlowSpeed: null,
+        congestionIndex: 0,
+        travelTimeSec: 0,
+        delaySeconds: 0,
+        confidence: null,
+        roadClosure: events.roadClosure,
+        incidentsCount: events.incidentsCount,
+        incidents: events.incidents,
+        corridors: [],
+        timestamp: Date.now()
+      };
+    }
+
+    // If corridors returned empty with no API errors
     const noDataPayload = {
       success: true,
       configured: true,
