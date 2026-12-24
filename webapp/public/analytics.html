@@ -1,0 +1,613 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="pageTitle">Analytics & Predictive Forecast — Smart City Platform</title>
+  <link rel="icon" type="image/png" href="/logo/logo-dark-hd.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .brand-logo-img {
+      background-image: url('/logo/logo-dark-square.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background-color: rgba(14, 165, 233, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    html.light-theme .brand-logo-img {
+      background-color: rgba(14, 165, 233, 0.05);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' },
+            dark: { 950: '#030712', 900: '#0f172a', 850: '#131e36', 800: '#1e293b', 700: '#334155' }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="analytics" class="bg-dark-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <div id="appHeader"></div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+    <section class="glass-panel p-6 rounded-2xl border border-slate-800 bg-dark-900/70 shadow-2xl relative overflow-hidden space-y-6">
+      <!-- Ambient decorative glow -->
+      <div class="absolute -right-16 -bottom-16 w-56 h-56 bg-sky-500/10 rounded-full blur-3xl pointer-events-none"></div>
+
+      <!-- Analysis Section Header -->
+      <div class="flex flex-wrap items-center justify-between pb-4 border-b border-slate-800/80 gap-3">
+        <div class="flex items-center gap-3">
+          <div class="p-2.5 rounded-xl bg-violet-500/20 text-violet-400">
+            <i data-lucide="line-chart" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-base font-bold text-white tracking-tight">Environmental &amp; Microclimate Telemetry Analysis</h2>
+            <p id="analysisLocationSubtitle" class="text-xs text-slate-400">Thermal, humidity &amp; air quality diagnostics</p>
+          </div>
+        </div>
+        <span class="px-3 py-1 rounded-full text-xs font-semibold bg-violet-500/10 text-violet-400 border border-violet-500/20 flex items-center gap-1.5">
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+          <span>Live Analytical Diagnostic</span>
+        </span>
+      </div>
+
+      <!-- ================= 1. DEDICATED TEMPERATURE & HUMIDITY ANALYSIS CARDS ================= -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+
+        <!-- CARD 1: DEDICATED TEMPERATURE ANALYSIS -->
+        <div class="p-5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between space-y-4">
+          <div>
+            <!-- Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800/70">
+              <div class="flex items-center gap-2">
+                <i data-lucide="thermometer" class="w-4 h-4 text-rose-400"></i>
+                <span class="text-xs font-bold text-white uppercase tracking-wider">Temperature Analysis</span>
+                <span class="text-[10px] font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">Weather API Telemetry</span>
+              </div>
+              <span id="analysisTempStatus" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+                Optimal Comfort
+              </span>
+            </div>
+
+            <!-- Large Temperature Reading & Thermal Badge -->
+            <div class="flex items-baseline justify-between mt-3 mb-4">
+              <div>
+                <div class="text-[11px] text-slate-400 mb-0.5">Weather API Reading</div>
+                <div id="analysisTempReading" class="text-3xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">28.2 °C</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[11px] text-slate-400 mb-0.5">Thermal Comfort Zone</div>
+                <div class="text-xs font-bold text-emerald-400 bg-emerald-500/10 px-2.5 py-1 rounded-lg border border-emerald-500/20 inline-block font-mono">
+                  Zone 2: 20°C – 27°C
+                </div>
+              </div>
+            </div>
+
+            <!-- 3-Metric Subgrid: Heat Index, Diurnal Range, Metabolic Stress -->
+            <div class="grid grid-cols-3 gap-2.5 text-center mb-4">
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400 mb-0.5">Heat Index (RealFeel)</div>
+                <div id="analysisHeatIndexVal" class="text-sm font-bold text-amber-400 font-mono">31.3 °C</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400 mb-0.5">Diurnal Range</div>
+                <div id="analysisTempRange" class="text-sm font-bold text-sky-400 font-mono">24°C – 33°C</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400 mb-0.5">Metabolic Stress</div>
+                <div class="text-sm font-bold text-emerald-400 font-mono">Low (0.5)</div>
+              </div>
+            </div>
+
+            <!-- Visual Temperature Spectrum Bar -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px] text-slate-400">
+                <span class="font-medium">Thermal Spectrum Position</span>
+                <span class="text-slate-500 font-mono">10°C &rarr; 45°C</span>
+              </div>
+              
+              <div class="relative w-full h-3 bg-dark-800 rounded-full border border-slate-700/80 my-2">
+                <!-- Color gradient -->
+                <div class="w-full h-full rounded-full bg-gradient-to-r from-sky-400 via-emerald-400 via-amber-400 to-rose-500"></div>
+                <!-- Dynamic Spectrum Needle / Marker -->
+                <div id="analysisTempSpectrumMarker" class="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 rounded-full bg-white border-2 border-slate-950 shadow-md shadow-black transition-all duration-700 pointer-events-none" style="left: 52%;"></div>
+              </div>
+
+              <div class="flex justify-between text-[9px] text-slate-500 font-mono">
+                <span class="text-sky-400">10°C Cool</span>
+                <span class="text-emerald-400">20°C Comfort</span>
+                <span class="text-amber-400">30°C Warm</span>
+                <span class="text-rose-400">40°C+ Hot</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Advisory takeaway -->
+          <div class="p-3 rounded-lg bg-dark-900/70 border border-slate-800/80 text-[11px] text-slate-300 flex items-start gap-2">
+            <i data-lucide="info" class="w-4 h-4 text-sky-400 shrink-0 mt-0.5"></i>
+            <span>Ambient reading is sourced live from meteorological telemetry. Low sweat evaporation load with mild humidity interaction.</span>
+          </div>
+        </div>
+
+        <!-- CARD 2: DEDICATED HUMIDITY ANALYSIS -->
+        <div class="p-5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between space-y-4">
+          <div>
+            <!-- Header -->
+            <div class="flex items-center justify-between pb-3 border-b border-slate-800/70">
+              <div class="flex items-center gap-2">
+                <i data-lucide="droplets" class="w-4 h-4 text-sky-400"></i>
+                <span class="text-xs font-bold text-white uppercase tracking-wider">Humidity Analysis</span>
+                <span class="text-[10px] font-mono text-sky-400 bg-sky-500/10 px-2 py-0.5 rounded border border-sky-500/20">Weather API Telemetry</span>
+              </div>
+              <span id="analysisHumidStatus" class="text-[10px] font-semibold px-2 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">
+                Optimal Moisture
+              </span>
+            </div>
+
+            <!-- Large Humidity Reading & Comfort Badge -->
+            <div class="flex items-baseline justify-between mt-3 mb-4">
+              <div>
+                <div class="text-[11px] text-slate-400 mb-0.5">Weather API Reading</div>
+                <div id="analysisHumidReading" class="text-3xl sm:text-4xl font-extrabold font-mono text-white tracking-tight">68.0%</div>
+              </div>
+              <div class="text-right">
+                <div class="text-[11px] text-slate-400 mb-0.5">Target Healthy Range</div>
+                <div class="text-xs font-bold text-sky-400 bg-sky-500/10 px-2.5 py-1 rounded-lg border border-sky-500/20 inline-block font-mono">
+                  30% – 60% RH
+                </div>
+              </div>
+            </div>
+
+            <!-- 3-Metric Subgrid: Dew Point, Evaporation Score, Condensation Risk -->
+            <div class="grid grid-cols-3 gap-2.5 text-center mb-4">
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400 mb-0.5">Dew Point</div>
+                <div id="analysisDewPointVal" class="text-sm font-bold text-sky-400 font-mono">15.4 °C</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400 mb-0.5">Evap. Cooling</div>
+                <div id="analysisEvapScore" class="text-sm font-bold text-emerald-400 font-mono">81%</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800">
+                <div class="text-[10px] text-slate-400 mb-0.5">Condensation Risk</div>
+                <div class="text-sm font-bold text-emerald-400 font-mono">Safe (&lt; 0.2%)</div>
+              </div>
+            </div>
+
+            <!-- Visual Humidity Spectrum Bar -->
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px] text-slate-400">
+                <span class="font-medium">Relative Humidity Spectrum</span>
+                <span class="text-slate-500 font-mono">0% &rarr; 100% RH</span>
+              </div>
+              
+              <div class="relative w-full h-3 bg-dark-800 rounded-full border border-slate-700/80 my-2">
+                <!-- Color gradient -->
+                <div class="w-full h-full rounded-full bg-gradient-to-r from-amber-400 via-emerald-400 via-sky-400 to-indigo-500"></div>
+                <!-- Dynamic Spectrum Needle / Marker -->
+                <div id="analysisHumidSpectrumMarker" class="absolute top-1/2 -translate-y-1/2 -ml-2 w-4 h-4 rounded-full bg-white border-2 border-slate-950 shadow-md shadow-black transition-all duration-700 pointer-events-none" style="left: 47%;"></div>
+              </div>
+
+              <div class="flex justify-between text-[9px] text-slate-500 font-mono">
+                <span class="text-amber-400">0% Arid</span>
+                <span class="text-emerald-400">30% Balanced</span>
+                <span class="text-sky-400">60% Ideal</span>
+                <span class="text-indigo-400">80%+ Muggy</span>
+              </div>
+            </div>
+
+            <!-- Evaporative Cooling Efficiency Progress Bar -->
+            <div class="space-y-1 pt-1">
+              <div class="flex justify-between text-[10px] text-slate-400">
+                <span>Evaporative Cooling Potential</span>
+                <span class="text-emerald-400 font-mono font-semibold">High Efficiency</span>
+              </div>
+              <div class="w-full bg-dark-800 rounded-full h-1.5 overflow-hidden border border-slate-800">
+                <div id="analysisEvapBar" class="bg-gradient-to-r from-sky-400 to-emerald-400 h-full rounded-full transition-all duration-700" style="width: 81%"></div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Advisory takeaway -->
+          <div class="p-3 rounded-lg bg-dark-900/70 border border-slate-800/80 text-[11px] text-slate-300 flex items-start gap-2">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400 shrink-0 mt-0.5"></i>
+            <span>Moisture content supports optimal human hydration and skin respiration without microbial or mold proliferation risk.</span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- ================= 2. POLLUTANT DISTRIBUTION CHART & URBAN SCORECARD ================= -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        
+        <!-- PANEL: Pollutant Distribution Chart vs Standard Limits (7 cols) -->
+        <div class="lg:col-span-7 p-5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between space-y-3">
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800/70">
+            <div class="flex items-center gap-2">
+              <i data-lucide="bar-chart-2" class="w-4 h-4 text-sky-400"></i>
+              <span class="text-xs font-bold text-white uppercase tracking-wider">Pollutant Distribution vs NAAQS Safety Limits</span>
+            </div>
+            <span class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">All Parameters Safe</span>
+          </div>
+
+          <!-- Chart Canvas -->
+          <div class="h-56 w-full relative">
+            <canvas id="pollutantChartCanvas"></canvas>
+          </div>
+
+          <div class="pt-2 border-t border-slate-800 flex flex-wrap items-center justify-between text-[11px] text-slate-400 gap-2">
+            <div class="flex items-center gap-2">
+              <span class="inline-block w-3 h-0.5 bg-red-500 border border-red-500 border-dashed"></span>
+              <span>Dashed red line represents national ambient 24-hr safety threshold (NAAQS).</span>
+            </div>
+            <span id="analysisAirStationTag" class="font-mono text-sky-400">Live Air Station</span>
+          </div>
+        </div>
+
+        <!-- PANEL: Urban Environmental Scorecard — Visual Metrics (5 cols) -->
+        <div class="lg:col-span-5 p-5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between space-y-3">
+
+          <!-- Header -->
+          <div class="flex items-center justify-between pb-3 border-b border-slate-800/70">
+            <div class="flex items-center gap-2">
+              <i data-lucide="award" class="w-4 h-4 text-emerald-400"></i>
+              <span class="text-xs font-bold text-white uppercase tracking-wider">Urban Environmental Score</span>
+            </div>
+            <span id="urbanScoreGradeBadge" class="text-[10px] font-mono text-emerald-400 bg-emerald-500/10 px-2 py-0.5 rounded border border-emerald-500/20">Optimal Grade A</span>
+          </div>
+
+          <!-- Score Ring + Label -->
+          <div class="flex items-center gap-4">
+            <!-- SVG Radial Ring -->
+            <div class="relative shrink-0 w-20 h-20">
+              <svg viewBox="0 0 80 80" class="w-full h-full -rotate-90">
+                <circle cx="40" cy="40" r="32" fill="none" stroke="#1e293b" stroke-width="8"/>
+                <circle id="urbanScoreRing" cx="40" cy="40" r="32" fill="none"
+                  stroke="url(#urbanScoreGrad)" stroke-width="8"
+                  stroke-linecap="round"
+                  stroke-dasharray="201.06"
+                  stroke-dashoffset="12.06"
+                  class="transition-all duration-700"/>
+                <defs>
+                  <linearGradient id="urbanScoreGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                    <stop offset="0%" stop-color="#2dd4bf"/>
+                    <stop offset="50%" stop-color="#34d399"/>
+                    <stop offset="100%" stop-color="#38bdf8"/>
+                  </linearGradient>
+                </defs>
+              </svg>
+              <div class="absolute inset-0 flex flex-col items-center justify-center">
+                <span id="urbanScoreValue" class="text-xl font-extrabold text-white font-mono leading-none">94</span>
+                <span class="text-[9px] text-slate-400 font-mono">/100</span>
+              </div>
+            </div>
+
+            <!-- Label + Bar -->
+            <div class="flex-1 min-w-0">
+              <div id="urbanScoreLabel" class="text-sm font-bold text-emerald-400 mb-1">Excellent Habitability</div>
+              <div class="w-full bg-dark-800 rounded-full h-2 overflow-hidden border border-slate-800">
+                <div id="urbanScoreBar" class="bg-gradient-to-r from-teal-400 via-emerald-400 to-sky-400 h-full rounded-full shadow-md transition-all duration-700" style="width:94%"></div>
+              </div>
+              <div id="urbanScoreSubtext" class="text-[10px] text-slate-400 mt-1 font-mono">AQI · Wind · Pressure composite</div>
+            </div>
+          </div>
+
+          <!-- 3 Visual Metric Rows -->
+          <div class="space-y-2">
+
+            <!-- AQI Quality Row -->
+            <div class="p-2.5 rounded-lg bg-dark-900/80 border border-slate-800/80">
+              <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5 text-[10px] uppercase font-semibold text-slate-400">
+                  <i data-lucide="leaf" class="w-3 h-3 text-emerald-400"></i>
+                  Air Quality Index
+                </div>
+                <span id="urbanAqiChip" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">Good</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 bg-dark-800 rounded-full h-1.5 overflow-hidden border border-slate-700">
+                  <div id="urbanAqiBar" class="h-full rounded-full transition-all duration-700 bg-gradient-to-r from-emerald-400 to-teal-400" style="width:43%"></div>
+                </div>
+                <span id="urbanAqiVal" class="text-[11px] font-mono font-bold text-white w-8 text-right">43</span>
+              </div>
+            </div>
+
+            <!-- Airflow Dispersion Row -->
+            <div class="p-2.5 rounded-lg bg-dark-900/80 border border-slate-800/80">
+              <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5 text-[10px] uppercase font-semibold text-slate-400">
+                  <i data-lucide="wind" class="w-3 h-3 text-teal-400"></i>
+                  Airflow Dispersion
+                </div>
+                <span id="urbanWindChip" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-teal-500/10 text-teal-400 border border-teal-500/20">Active</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 bg-dark-800 rounded-full h-1.5 overflow-hidden border border-slate-700">
+                  <div id="urbanWindBar" class="h-full rounded-full transition-all duration-700 bg-gradient-to-r from-teal-400 to-sky-400" style="width:32%"></div>
+                </div>
+                <span id="urbanWindVal" class="text-[11px] font-mono font-bold text-white w-12 text-right">16 km/h</span>
+              </div>
+            </div>
+
+            <!-- Barometric Stability Row -->
+            <div class="p-2.5 rounded-lg bg-dark-900/80 border border-slate-800/80">
+              <div class="flex items-center justify-between mb-1.5">
+                <div class="flex items-center gap-1.5 text-[10px] uppercase font-semibold text-slate-400">
+                  <i data-lucide="gauge" class="w-3 h-3 text-sky-400"></i>
+                  Barometric Stability
+                </div>
+                <span id="urbanBaroChip" class="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-sky-500/10 text-sky-400 border border-sky-500/20">Stable</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <div class="flex-1 bg-dark-800 rounded-full h-1.5 overflow-hidden border border-slate-700">
+                  <div id="urbanBaroBar" class="h-full rounded-full transition-all duration-700 bg-gradient-to-r from-sky-400 to-indigo-400" style="width:75%"></div>
+                </div>
+                <span id="urbanBaroVal" class="text-[11px] font-mono font-bold text-white w-14 text-right">1011 hPa</span>
+              </div>
+            </div>
+
+          </div>
+
+          <!-- Footer row -->
+          <div class="flex items-center justify-between text-[11px] text-slate-400 pt-1 border-t border-slate-800">
+            <span>Outdoor Activities: <b id="urbanOutdoorRec" class="text-emerald-400">Recommended</b></span>
+            <span>Respiratory Risk: <b id="urbanRespRisk" class="text-emerald-400">Minimal</b></span>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Live Sync Footnote -->
+      <div class="p-3.5 rounded-xl bg-dark-950/60 border border-slate-800 flex flex-wrap items-center justify-between gap-3 text-xs">
+        <div class="flex items-center gap-3">
+          <span class="font-bold text-white flex items-center gap-1.5">
+            <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-400"></i>
+            Active Station:
+          </span>
+          <span id="analysisStationLocation" class="text-slate-200 font-medium">Live Telemetry Node</span>
+          <span class="text-slate-500">|</span>
+          <span class="text-slate-400">All temperature values &amp; Dew Point update dynamically with the <b class="text-sky-400 font-mono">°C / °F</b> toggle</span>
+        </div>
+        <div class="flex items-center gap-4 text-slate-400 font-mono text-[11px]">
+          <span class="text-emerald-400">&bull; Live Synchronized Every 10s</span>
+        </div>
+      </div>
+    </section>
+
+    <section id="predictiveForecastSection" class="glass-panel p-6 rounded-2xl border border-slate-800 bg-dark-900/70 shadow-2xl relative overflow-hidden space-y-6">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-violet-500/15 border border-violet-500/30 flex items-center justify-center text-violet-400 shadow-inner">
+            <i data-lucide="trending-up" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h2 class="text-lg font-bold text-white tracking-tight">Predictive Analytics &amp; Multi-Module Forecasting</h2>
+            <p id="forecastSubtitle" class="text-xs text-slate-400">Hardware Sensor Forecast vs. Weather API &amp; Arterial Traffic Prediction</p>
+          </div>
+        </div>
+
+        <!-- Module, Horizon & Model Selectors -->
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Module Selector -->
+          <div class="inline-flex rounded-xl bg-dark-950/80 border border-slate-800 p-1">
+            <button id="forecastModTempBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-500 text-white shadow transition cursor-pointer">
+              Hardware Temp
+            </button>
+            <button id="forecastModTrafficBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-400 hover:text-white transition cursor-pointer">
+              Urban Traffic
+            </button>
+          </div>
+
+          <!-- Horizon Selector -->
+          <div class="inline-flex rounded-xl bg-dark-950/80 border border-slate-800 p-1">
+            <button type="button" data-forecast-horizon="1h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">+1h</button>
+            <button type="button" data-forecast-horizon="3h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">+3h</button>
+            <button type="button" data-forecast-horizon="6h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold bg-violet-500 text-white shadow transition cursor-pointer">+6h</button>
+            <button type="button" data-forecast-horizon="24h" class="forecast-horizon-btn px-2.5 py-1.5 rounded-lg text-xs font-mono font-semibold text-slate-400 hover:text-white transition cursor-pointer">+24h</button>
+          </div>
+
+          <!-- Model Selector -->
+          <select id="forecastModelSelect" aria-label="Forecasting Model" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-dark-950/80 text-slate-200 border border-slate-700 focus:border-sky-500 outline-none cursor-pointer">
+            <option value="ridge_ar">Seasonal-AR(6) Fourier Ridge</option>
+            <option value="holt_winters">Regime Holt-Winters Seasonal</option>
+            <option value="seasonal_naive">Regime-Matched Seasonal Naive</option>
+          </select>
+
+          <button id="forecastEvaluateBtn" type="button" title="Run Walk-Forward Evaluation & Update Metrics Registry" class="px-3 py-1.5 rounded-xl text-xs font-semibold bg-dark-800 text-slate-200 border border-slate-700 hover:border-violet-500 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i id="forecastEvalIcon" data-lucide="cpu" class="w-3.5 h-3.5 text-violet-400"></i>
+            <span>Re-evaluate</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Real-Time Streaming Nowcast & Proactive Incident Prediction Bar -->
+      <div class="p-4 rounded-xl bg-dark-950/60 border border-slate-800/80 space-y-3">
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <span id="rtStreamBadge" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-mono font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/30">
+              <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+              <span id="rtStreamStatusText">SSE CONNECTING</span>
+            </span>
+            <span id="rtBufferInfo" class="text-[11px] font-mono text-slate-400">Buffer: 0 ticks • Source: --</span>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-1.5">
+            <div class="inline-flex rounded-lg bg-dark-900 border border-slate-800 p-0.5 text-[11px] font-mono">
+              <button id="rtModeLiveBtn" type="button" class="px-2.5 py-1 rounded-md bg-sky-500 text-white font-semibold cursor-pointer">Live Stream</button>
+              <button id="rtModeReplayBtn" type="button" class="px-2.5 py-1 rounded-md text-slate-400 hover:text-white cursor-pointer">Dataset Replay</button>
+            </div>
+            <button type="button" data-rt-sim="heat_ramp" title="Simulate rising heat ramp (no hardware needed)" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-amber-500/10 text-amber-300 border border-amber-500/25 hover:bg-amber-500/20 cursor-pointer">+Heat Ramp</button>
+            <button type="button" data-rt-sim="traffic_jam" title="Simulate arterial congestion buildup" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-rose-500/10 text-rose-300 border border-rose-500/25 hover:bg-rose-500/20 cursor-pointer">+Traffic Jam</button>
+            <button type="button" data-rt-sim="spike" title="Simulate sudden anomalous drift spike" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-violet-500/10 text-violet-300 border border-violet-500/25 hover:bg-violet-500/20 cursor-pointer">+Drift Spike</button>
+            <button type="button" data-rt-sim="reset" title="Reset simulated stream buffer" class="rt-sim-btn px-2 py-1 rounded-lg text-[11px] font-mono bg-dark-800 text-slate-300 border border-slate-700 hover:text-white cursor-pointer">Reset</button>
+          </div>
+        </div>
+
+        <!-- 4 Real-Time Streaming KPI Tiles -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Real-Time +15m Nowcast</div>
+            <div id="rtNowcast15mVal" class="text-base font-bold font-mono text-sky-400 mt-0.5">--</div>
+            <div id="rtNowcast60mSub" class="text-[10px] font-mono text-slate-400 mt-0.5">+60m: --</div>
+          </div>
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Live Trend Slope</div>
+            <div id="rtTrendSlopeVal" class="text-base font-bold font-mono text-white mt-0.5">--</div>
+            <div id="rtTrendDirSub" class="text-[10px] font-mono text-slate-400 mt-0.5">Direction: --</div>
+          </div>
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Live Prediction Drift</div>
+            <div id="rtDriftVal" class="text-base font-bold font-mono text-amber-400 mt-0.5">--</div>
+            <div id="rtDriftMaeSub" class="text-[10px] font-mono text-slate-400 mt-0.5">Rolling MAE: --</div>
+          </div>
+          <div class="p-3 rounded-lg bg-dark-900/90 border border-slate-800">
+            <div class="text-[10px] font-semibold uppercase text-slate-400">Discovered Peak Window</div>
+            <div id="rtPeakWindowVal" class="text-sm font-bold font-mono text-emerald-400 mt-1">--</div>
+            <div id="rtPeakSub" class="text-[10px] font-mono text-slate-400 mt-0.5">Recurring diurnal pattern</div>
+          </div>
+        </div>
+
+        <!-- Proactive Incident Prediction & Recommended Mitigations -->
+        <div id="rtIncidentsContainer" class="p-3 rounded-lg bg-emerald-500/5 border border-emerald-500/20 text-xs flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2 text-emerald-300">
+            <i data-lucide="shield-check" class="w-4 h-4 shrink-0"></i>
+            <span>All monitored thresholds nominal — no upcoming incident breaches predicted.</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Main Grid: Forecast Chart (Left 7 cols) + Evaluation & Experiment Registry (Right 5 cols) -->
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Forecast Chart Card -->
+        <div class="lg:col-span-7 p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 flex flex-col justify-between space-y-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <span id="forecastChartTitle" class="text-xs font-bold uppercase tracking-wider text-sky-400">Temperature Forecast vs. Weather API</span>
+              <div id="forecastChartDesc" class="text-[11px] text-slate-400">Last 24h observed + future horizon prediction with confidence band</div>
+            </div>
+            <span id="forecastNextHeadline" class="px-2.5 py-1 rounded-lg bg-violet-500/10 border border-violet-500/30 text-violet-300 font-mono text-xs font-bold">
+              Next Horizon: --
+            </span>
+          </div>
+          <div class="relative w-full h-64">
+            <canvas id="forecastComparisonCanvas"></canvas>
+          </div>
+        </div>
+
+        <!-- Recorded Dataset, Model & Evaluation Metrics Card -->
+        <div class="lg:col-span-5 p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 flex flex-col justify-between space-y-4">
+          <div class="space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-400 flex items-center gap-1.5">
+                <i data-lucide="clipboard-check" class="w-3.5 h-3.5"></i>
+                Recorded Experiment Metrics
+              </span>
+              <span id="forecastEvalTimestamp" class="text-[10px] font-mono text-slate-400">Walk-forward 80/20</span>
+            </div>
+
+            <!-- Metadata Summary -->
+            <div class="p-3 rounded-lg bg-dark-900/80 border border-slate-800 space-y-1.5 text-xs">
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Dataset:</span>
+                <span id="forecastMetaDataset" class="text-slate-200 font-medium text-right truncate max-w-[240px]">--</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Provenance:</span>
+                <span id="forecastMetaProvenance" class="text-sky-300 font-mono text-[11px] text-right truncate max-w-[240px]">--</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Samples / Split:</span>
+                <span id="forecastMetaSamples" class="text-slate-200 font-mono text-[11px] text-right">--</span>
+              </div>
+              <div class="flex justify-between gap-2">
+                <span class="text-slate-400">Model &amp; Horizon:</span>
+                <span id="forecastMetaModelHorizon" class="text-violet-300 font-semibold text-right">--</span>
+              </div>
+            </div>
+
+            <!-- Primary Model Metrics Grid -->
+            <div class="grid grid-cols-4 gap-2">
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">MAE</div>
+                <div id="forecastMetricMae" class="text-sm font-bold font-mono text-white mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">RMSE</div>
+                <div id="forecastMetricRmse" class="text-sm font-bold font-mono text-sky-400 mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">MAPE</div>
+                <div id="forecastMetricMape" class="text-sm font-bold font-mono text-amber-400 mt-0.5">--</div>
+              </div>
+              <div class="p-2.5 rounded-lg bg-dark-900/90 border border-slate-800 text-center">
+                <div class="text-[10px] font-semibold uppercase text-slate-400">R²</div>
+                <div id="forecastMetricR2" class="text-sm font-bold font-mono text-emerald-400 mt-0.5">--</div>
+              </div>
+            </div>
+
+            <!-- Weather API Comparison Box (shown for Temperature module) -->
+            <div id="forecastApiCompareBox" class="p-3 rounded-lg bg-sky-500/5 border border-sky-500/20 space-y-1.5 text-xs">
+              <div class="flex items-center justify-between">
+                <span class="font-semibold text-sky-300">Weather API Forecast Comparison</span>
+                <span id="forecastBiasBadge" class="font-mono text-[11px] font-bold text-amber-300">Bias: --</span>
+              </div>
+              <div id="forecastApiCompareMetrics" class="text-[11px] text-slate-300 font-mono">
+                Open-Meteo Baseline: MAE -- | RMSE -- | MAPE --%
+              </div>
+            </div>
+          </div>
+
+          <!-- Comparison Table Link / Note -->
+          <div class="text-[11px] text-slate-400 flex items-center justify-between pt-2 border-t border-slate-800/80">
+            <span>Registry: <code class="text-slate-300">data/forecast_registry.json</code></span>
+            <span id="forecastTestCountLabel" class="font-mono text-slate-400">Test pts: --</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="mt-auto border-t border-slate-800/80 bg-dark-900/50 px-6 py-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <span id="footerLocationName">Smart City Command Center • Live Urban Telemetry</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+      <a href="/" class="hover:text-sky-400 transition">Overview</a>
+      <a href="/map" class="hover:text-sky-400 transition">Map</a>
+      <a href="/mobility" class="hover:text-sky-400 transition">Mobility</a>
+      <a href="/services" class="hover:text-sky-400 transition">Parking &amp; SOS</a>
+      <a href="/analytics" class="hover:text-sky-400 transition">Analytics</a>
+      <a href="/security" class="hover:text-sky-400 transition">Security</a>
+      <a href="/sensors" class="hover:text-sky-400 transition">IoT Sensors</a>
+      <span class="text-slate-400 font-mono">Manual Refresh</span>
+    </div>
+  </footer>
+
+  <style>
+    #hudCollapsibleBody::-webkit-scrollbar { width: 4px; }
+    #hudCollapsibleBody::-webkit-scrollbar-track { background: transparent; }
+    #hudCollapsibleBody::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 4px; }
+    #hudCollapsibleBody::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+  </style>
+
+  <script src="js/nav.js"></script>
+  <script type="module" src="js/weather-dashboard.js"></script>
+
+</body>
+</html>

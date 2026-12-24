@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="pageTitle">Smart Parking &amp; Emergency SOS — Smart City Platform</title>
+  <link rel="icon" type="image/png" href="/logo/logo-dark-hd.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .brand-logo-img {
+      background-image: url('/logo/logo-dark-square.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background-color: #0f172a;
+      border: 1px solid #334155;
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' },
+            dark: { 950: '#0b1120', 900: '#111827', 850: '#162032', 800: '#1e293b', 700: '#334155' }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="services" class="min-h-screen flex flex-col antialiased">
+
+  <div id="appHeader"></div>
+
+  <main id="mainContent" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- ================= 1. TOP PRIORITY: EMERGENCY HELPLINES & HOSPITALS ================= -->
+    <section id="healthcareEmergencySection" aria-label="Emergency helplines and nearby healthcare" class="sc-panel p-5 sm:p-6 space-y-5">
+
+      <!-- Hazard Alert Banner (shown automatically on MQ2 gas alert or dispatch preview) -->
+      <div id="healthHazardBanner" role="alert" aria-live="polite" class="hidden p-3.5 rounded-lg bg-rose-500/15 border border-rose-500/40 text-xs sm:text-sm text-rose-200 flex flex-wrap items-center justify-between gap-2"></div>
+
+      <!-- 24x7 Emergency Helplines FIRST (Visible without scrolling on mobile!) -->
+      <div class="space-y-2.5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 min-w-0">
+            <i data-lucide="phone-call" class="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true"></i>
+            <h2 class="text-sm sm:text-base font-bold sc-text tracking-tight">24x7 Emergency Helplines</h2>
+            <span class="sc-badge sc-badge--danger whitespace-nowrap shrink-0">
+              <span class="sc-dot sc-dot--danger" aria-hidden="true"></span>
+              <span id="healthSourceBadge">OVERPASS REALTIME</span>
+            </span>
+          </div>
+          <span id="healthActiveLocationLabel" class="text-xs sc-text-muted sc-tabular">Location: Anand City Center</span>
+        </div>
+
+        <div id="healthHelplinesGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+          <div class="p-3 rounded-lg sc-subpanel text-xs sc-text-muted col-span-2 sm:col-span-3 lg:col-span-6">
+            Loading 24x7 emergency helplines...
+          </div>
+        </div>
+      </div>
+
+      <!-- Nearby Hospitals & Responders Header + Place Controls -->
+      <div class="pt-4 border-t border-slate-800 flex flex-col xl:flex-row xl:items-center justify-between gap-3">
+        <div class="min-w-0">
+          <h3 class="text-base font-bold sc-text flex items-center gap-2">
+            <i data-lucide="heart-pulse" class="w-5 h-5 text-rose-400 shrink-0" aria-hidden="true"></i>
+            <span>Healthcare Services &amp; Emergency Response Directory</span>
+          </h3>
+          <p class="text-xs sc-text-muted mt-0.5">
+            Live nearby Hospitals, 24x7 Trauma Centers, Police &amp; Fire Stations with ambulance ETA
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Real Place Switcher & Live Sync -->
+          <div class="flex flex-wrap items-center gap-1.5" role="group" aria-label="Choose city area">
+            <button type="button" data-health-place="anand_center" class="health-place-btn sc-btn min-h-[38px] py-1.5 px-2.5 text-xs bg-rose-500/20 text-rose-300 border-rose-500/40">
+              Anand City Center
+            </button>
+            <button type="button" data-health-place="vv_nagar_karamsad" class="health-place-btn sc-btn min-h-[38px] py-1.5 px-2.5 text-xs">
+              V.V. Nagar – Karamsad
+            </button>
+            <button type="button" data-health-place="vadodara_central" class="health-place-btn sc-btn min-h-[38px] py-1.5 px-2.5 text-xs">
+              Vadodara Central (SSG)
+            </button>
+            <button id="healthRefreshBtn" type="button" title="Force fresh live Overpass query" class="sc-btn sc-btn--primary min-h-[38px] py-1.5 px-2.5 text-xs">
+              <i id="healthRefreshIcon" data-lucide="refresh-cw" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Sync Live</span>
+            </button>
+          </div>
+
+          <!-- Dashed Preview/Simulation Action -->
+          <div class="sc-sim-zone py-1 px-2" role="group" aria-label="Dispatch preview simulation">
+            <button id="healthPreviewSosBtn" type="button" title="Simulated preview of 108 ambulance dispatch banner" class="sc-btn sc-btn--sim min-h-[36px] py-1 px-2.5 text-xs">
+              <i data-lucide="siren" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Preview 108 Dispatch</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filter Tabs & Nearest Summary -->
+      <div class="flex flex-wrap items-center justify-between gap-3">
+        <div class="flex flex-wrap items-center gap-1.5 p-1 rounded-lg sc-subpanel" role="tablist" aria-label="Filter emergency facilities">
+          <button type="button" data-health-filter="hospitals" class="health-filter-btn px-3 min-h-[38px] rounded-md text-xs font-semibold bg-rose-500/20 text-rose-300 border border-rose-500/30 cursor-pointer">
+            Hospitals &amp; Clinics (<span id="healthCountAll" class="sc-tabular">0</span>)
+          </button>
+          <button type="button" data-health-filter="emergency24x7" class="health-filter-btn px-3 min-h-[38px] rounded-md text-xs font-semibold sc-text-muted hover:text-white cursor-pointer">
+            24x7 Trauma (<span id="healthCountTrauma" class="sc-tabular">0</span>)
+          </button>
+          <button type="button" data-health-filter="responders" class="health-filter-btn px-3 min-h-[38px] rounded-md text-xs font-semibold sc-text-muted hover:text-white cursor-pointer">
+            Police &amp; Fire (<span id="healthCountResponders" class="sc-tabular">0</span>)
+          </button>
+        </div>
+        <span id="healthNearestSummary" class="text-xs font-mono text-emerald-400 sc-tabular">
+          Nearest 24x7 Hospital: Scanning...
+        </span>
+      </div>
+
+      <!-- Sorted Facilities Grid -->
+      <div id="healthcareFacilitiesGrid" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <div class="p-4 rounded-lg sc-subpanel text-xs sc-text-muted md:col-span-2 lg:col-span-3">
+          Querying nearby hospitals in real time...
+        </div>
+      </div>
+    </section>
+
+    <!-- ================= 2. SMART PARKING BAY OCCUPANCY ================= -->
+    <section id="smartParkingSection" aria-label="Smart parking occupancy and fog benchmark" class="sc-panel p-5 sm:p-6 space-y-5">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 pb-4 border-b border-slate-800">
+        <div class="flex items-start gap-3 min-w-0">
+          <i data-lucide="parking-circle" class="w-5 h-5 text-sky-400 shrink-0 mt-0.5" aria-hidden="true"></i>
+          <div class="min-w-0">
+            <div class="flex items-center gap-2 flex-wrap">
+              <h2 class="text-base sm:text-lg font-bold sc-text tracking-tight">Smart Parking Bay Occupancy</h2>
+              <span class="sc-badge sc-badge--good whitespace-nowrap shrink-0">
+                <span class="sc-dot sc-dot--good" aria-hidden="true"></span>
+                <span id="parkingStreamStatusText">FOG SSE LIVE</span>
+              </span>
+            </div>
+            <p class="text-xs sc-text-muted mt-0.5">Free bays readable at a glance — click any bay tile to toggle IR occupancy</p>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2.5 shrink-0">
+          <span id="parkingTotalsBadge" class="sc-chip sc-chip--info sc-tabular font-bold text-sm py-1.5 px-3">
+            Available: -- / -- Bays
+          </span>
+          <span id="parkingLastFogMs" class="text-xs sc-text-muted sc-tabular">Last Fog Hop: -- ms</span>
+          <div class="sc-sim-zone py-1 px-2" role="group" aria-label="Parking simulation control">
+            <button id="parkingSimulateBtn" type="button" title="Simulated: trigger random car entry or exit event" class="sc-btn sc-btn--sim min-h-[36px] py-1 px-2.5 text-xs">
+              <i data-lucide="flask-conical" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span>Simulate Car Event</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Full-width Anand Parking Lots Grid -->
+      <div id="parkingLotsGrid" class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="p-4 rounded-lg sc-subpanel text-xs sc-text-muted lg:col-span-3">
+          Loading Anand parking lots &amp; bay status...
+        </div>
+      </div>
+
+      <!-- ================= 3. SECONDARY (COLLAPSED): FOG VS CLOUD LATENCY BENCHMARK ================= -->
+      <details class="sc-details" ontoggle="if(this.open)setTimeout(()=>window.dispatchEvent(new Event('resize')),50)">
+        <summary>
+          <div class="flex items-center gap-3 min-w-0">
+            <i data-lucide="gauge" class="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true"></i>
+            <div class="min-w-0">
+              <span class="text-sm font-semibold sc-text">Engineering: Fog vs. Cloud Latency Benchmark</span>
+              <span class="text-xs sc-text-muted ml-2 hidden sm:inline">Secondary performance comparison (local fog vs. MQTT + Firebase)</span>
+            </div>
+          </div>
+          <div class="flex items-center gap-2 shrink-0">
+            <span id="parkingSpeedupBadge" class="sc-badge sc-badge--good sc-tabular whitespace-nowrap">Speedup: --</span>
+            <i data-lucide="chevron-down" class="w-4 h-4 sc-details-chevron" aria-hidden="true"></i>
+          </div>
+        </summary>
+
+        <div class="px-5 pb-5 pt-4 border-t border-slate-800 space-y-4">
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <p class="text-xs sc-text-muted">Compare local Fog fast-path response times against Cloud MQTT + Firebase round-trips.</p>
+            <button id="parkingBenchmarkBtn" type="button" class="sc-btn sc-btn--primary min-h-[40px]">
+              <i id="parkingBenchIcon" data-lucide="gauge" class="w-4 h-4" aria-hidden="true"></i>
+              <span>Run Latency Benchmark</span>
+            </button>
+          </div>
+
+          <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
+            <div class="lg:col-span-4 grid grid-cols-2 lg:grid-cols-1 gap-3 text-xs">
+              <div class="p-3.5 rounded-lg sc-subpanel border-l-2" style="border-left-color: var(--sc-good);">
+                <div class="sc-section-label text-emerald-400">Local Fog Fast Path</div>
+                <div id="parkingFogMeanVal" class="text-2xl font-bold sc-text sc-tabular mt-1">-- ms</div>
+                <div id="parkingFogStatsSub" class="text-[11px] sc-text-muted sc-tabular mt-0.5">p50: -- | p95: --</div>
+              </div>
+              <div class="p-3.5 rounded-lg sc-subpanel border-l-2" style="border-left-color: var(--sc-danger);">
+                <div class="sc-section-label text-rose-400">Cloud MQTT + Firebase</div>
+                <div id="parkingCloudMeanVal" class="text-2xl font-bold sc-text sc-tabular mt-1">-- ms</div>
+                <div id="parkingCloudStatsSub" class="text-[11px] sc-text-muted sc-tabular mt-0.5">p50: -- | p95: --</div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-8 p-3 rounded-lg sc-subpanel">
+              <div class="relative w-full h-52">
+                <canvas id="parkingLatencyChartCanvas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <div class="text-xs sc-text-muted flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800 sc-tabular">
+            <span id="parkingBenchModeLabel">Mode: Ready to benchmark</span>
+            <span id="parkingBenchReductionLabel">Saved: --</span>
+          </div>
+        </div>
+      </details>
+    </section>
+
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="sc-footer mt-auto px-4 sm:px-6 lg:px-8 py-4 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div id="footerLocationName">Smart City Command Center • Live Urban Telemetry</div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a href="/" class="hover:underline">Overview</a>
+        <a href="/map" class="hover:underline">Map</a>
+        <a href="/mobility" class="hover:underline">Mobility</a>
+        <a href="/services" class="hover:underline">Parking &amp; SOS</a>
+        <a href="/analytics" class="hover:underline">Analytics</a>
+        <a href="/security" class="hover:underline">Security</a>
+        <a href="/sensors" class="hover:underline">IoT Sensors</a>
+        <span class="font-medium sc-tabular">Manual Refresh Only</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/nav.js"></script>
+  <script type="module" src="js/weather-dashboard.js"></script>
+
+</body>
+</html>

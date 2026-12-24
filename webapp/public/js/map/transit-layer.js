@@ -82,23 +82,23 @@ export class SmartCityTransitLayer {
     const st = this.getBusStyle(v);
     const shortId = escapeHtml(v.vehicleId);
     return `
-      <div style="min-width:240px;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:10px;border:1px solid ${st.color}88;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-          <span style="font-weight:700;font-size:12px;color:#fff;">🚌 ${shortId} &bull; ${escapeHtml(v.routeId)}</span>
+      <div class="sc-popup-card" style="min-width:240px;border-color:${st.color}88;">
+        <div class="sc-popup-header">
+          <span class="sc-popup-title">🚌 ${shortId} &bull; ${escapeHtml(v.routeId)}</span>
           <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:${st.badgeBg};color:${st.color};border:1px solid ${st.color}66;">${st.label}</span>
         </div>
-        <div style="font-size:11px;color:#cbd5e1;font-weight:600;margin-bottom:6px;">${escapeHtml(v.routeName || '')}</div>
-        <div style="background:#020617;border:1px solid #1e293b;border-radius:6px;padding:6px;margin-bottom:6px;font-size:11px;">
-          <div style="color:#38bdf8;font-weight:700;">Next Stop: ${escapeHtml(v.nextStopName || '--')}</div>
-          <div style="color:#10b981;font-family:monospace;font-size:10px;">ETA: ${escapeHtml(v.etaText || '--')} &bull; Dist: ${v.distanceToNextKm ?? '--'} km</div>
+        <div class="sc-popup-sub" style="font-weight:600;">${escapeHtml(v.routeName || '')}</div>
+        <div class="sc-popup-highlight">
+          <div style="color:#0284c7;font-weight:700;">Next Stop: ${escapeHtml(v.nextStopName || '--')}</div>
+          <div style="color:#059669;font-family:monospace;font-size:10px;">ETA: ${escapeHtml(v.etaText || '--')} &bull; Dist: ${v.distanceToNextKm ?? '--'} km</div>
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:10px;font-family:monospace;margin-bottom:6px;">
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Speed: <b>${v.speedKmh ?? 0} km/h</b></div>
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Load: <b>${v.passengers ?? 0}/${v.capacity ?? 45}</b></div>
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Heading: <b>${v.headingDeg ?? 0}°</b></div>
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">GPS Fix: <b>${v.satellites ?? 9} Sats</b></div>
+        <div class="sc-popup-grid">
+          <div class="sc-popup-tile">Speed: <b>${v.speedKmh ?? 0} km/h</b></div>
+          <div class="sc-popup-tile">Load: <b>${v.passengers ?? 0}/${v.capacity ?? 45}</b></div>
+          <div class="sc-popup-tile">Heading: <b>${v.headingDeg ?? 0}°</b></div>
+          <div class="sc-popup-tile">GPS Fix: <b>${v.satellites ?? 9} Sats</b></div>
         </div>
-        <div style="font-size:10px;color:#64748b;font-family:monospace;display:flex;justify-content:space-between;">
+        <div class="sc-popup-meta">
           <span>${Number(v.lat).toFixed(5)}, ${Number(v.lon).toFixed(5)}</span>
           <span>${new Date(v.lastUpdatedAt || Date.now()).toLocaleTimeString('en-GB')}</span>
         </div>
@@ -226,7 +226,7 @@ export class SmartCityTransitLayer {
         el.style.fontFamily = 'monospace';
         el.style.boxShadow = `0 0 12px ${st.color}88`;
         el.style.cursor = 'pointer';
-        el.style.zIndex = '38';
+        el.style.zIndex = '7';
 
         const popup = new window.maplibregl.Popup({ offset: 16, closeButton: true }).setHTML(this.buildPopupHtml(v));
         marker = new window.maplibregl.Marker({ element: el, anchor: 'center' })
@@ -295,7 +295,7 @@ export class SmartCityTransitLayer {
       el.style.fontSize = '10px';
       el.style.fontWeight = '800';
       el.style.fontFamily = 'monospace';
-      el.style.zIndex = '40';
+      el.style.zIndex = '8';
       el.textContent = '🧍 You';
 
       this.citizenPinMarker = new window.maplibregl.Marker({ element: el, anchor: 'center' })

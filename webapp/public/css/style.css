@@ -1,17 +1,26 @@
-@import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
 
 :root {
+  --bg-canvas: #0b1120;
+  --bg-surface: #0f172a;
+  --bg-elevated: #1e293b;
+  --border-subtle: rgba(148, 163, 184, 0.14);
+  --border-hover: rgba(56, 189, 248, 0.35);
+  --text-primary: #f8fafc;
+  --text-secondary: #94a3b8;
   --primary: #38bdf8;
   --success: #10b981;
   --warning: #f59e0b;
-  --danger: #ef4444;
+  --danger: #f43f5e;
   --surface: #0f172a;
+  --radius-card: 16px;
+  --radius-sub: 12px;
 }
 
 body {
-  font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-  background-color: #030712;
-  color: #f3f4f6;
+  font-family: 'Inter', 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
   overflow-x: hidden;
 }
 
@@ -644,8 +653,8 @@ code, .font-mono {
 }
 
 #urbanMapTopLeftHUD label:hover {
-  border-color: rgba(56, 189, 248, 0.6);
-  background: rgba(30, 41, 59, 0.95);
+  border-color: var(--sc-accent-border);
+  background: var(--sc-surface-hover);
 }
 
 /* Sleek Map Location Pin Beacon (Clean location indicator on canvas - zero text/badge clutter) */
@@ -763,5 +772,1196 @@ code, .font-mono {
   border-color: rgba(16, 185, 129, 0.65) !important;
   background: rgba(16, 185, 129, 0.12) !important;
   transform: translateX(3px);
+}
+
+/* ========================================================================= */
+/* SENIOR UI DESIGN SYSTEM POLISH — DARK & REAL LIGHT THEME TOKENS           */
+/* ========================================================================= */
+
+/* Refined atmospheric canvas background */
+body {
+  background-color: #050a14;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.10), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(16, 185, 129, 0.05), transparent);
+  background-attachment: fixed;
+  letter-spacing: -0.005em;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Prevent number jitter during live 10s polling */
+.font-mono,
+[id$="Val"],
+[id$="Speed"],
+[id$="Time"],
+[id$="Text"],
+[id$="Score"],
+[id$="Temp"],
+[id$="Hum"] {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Smooth page enter animation */
+@keyframes scPageEnter {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+main > * {
+  animation: scPageEnter 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+main > *:nth-child(2) { animation-delay: 0.04s; }
+main > *:nth-child(3) { animation-delay: 0.08s; }
+main > *:nth-child(4) { animation-delay: 0.12s; }
+
+/* Elevated glass surface with crisp hairline top highlight */
+.glass-panel,
+.glass-card {
+  background: rgba(15, 23, 42, 0.72);
+  border: 1px solid rgba(148, 163, 184, 0.12);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 12px 32px -12px rgba(2, 6, 23, 0.65);
+}
+
+/* Subtle clickable card lift */
+a.glass-panel {
+  transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.2s ease, box-shadow 0.2s ease, background-color 0.2s ease;
+}
+
+a.glass-panel:hover {
+  transform: translateY(-2px);
+  background: rgba(19, 30, 54, 0.88);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 16px 36px -14px rgba(14, 165, 233, 0.25);
+}
+
+/* Accessible keyboard focus ring */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible {
+  outline: 2px solid #38bdf8;
+  outline-offset: 2px;
+}
+
+/* Tone down distracting oversized blur blobs */
+.glass-panel .blur-3xl,
+.glass-card .blur-3xl {
+  opacity: 0.45;
+}
+
+/* Clean horizontal nav scrollbar hiding */
+.nav-strip-scroll {
+  scrollbar-width: none;
+}
+.nav-strip-scroll::-webkit-scrollbar {
+  display: none;
+}
+
+/* Header & Footer subtle refinement */
+#appHeader > header {
+  box-shadow: 0 4px 24px -12px rgba(2, 6, 23, 0.7);
+}
+
+footer a {
+  transition: color 0.15s ease;
+}
+
+/* Clean form inputs & selects */
+input,
+select {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+/* ========================================================================= */
+/* REAL, HANDCRAFTED LIGHT THEME (replaces fragile CSS invert hack)          */
+/* ========================================================================= */
+html.light-theme {
+  filter: none !important;
+  color-scheme: light;
+}
+
+html.light-theme body {
+  background-color: #f1f5f9 !important;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -20%, rgba(14, 165, 233, 0.08), transparent),
+    radial-gradient(ellipse 60% 40% at 100% 100%, rgba(16, 185, 129, 0.04), transparent) !important;
+  color: #0f172a !important;
+}
+
+html.light-theme img,
+html.light-theme canvas,
+html.light-theme .maplibregl-map,
+html.light-theme .brand-logo-img {
+  filter: none !important;
+}
+
+/* Un-invert OpenStreetMap tiles in light theme so streets look natural & crisp */
+html.light-theme #urbanMapCanvas {
+  background-color: #e2e8f0 !important;
+}
+html.light-theme #urbanMapCanvas .maplibregl-canvas {
+  filter: none !important;
+}
+
+/* Header, nav & footer */
+html.light-theme #appHeader > header,
+html.light-theme footer {
+  background-color: rgba(255, 255, 255, 0.92) !important;
+  border-color: #e2e8f0 !important;
+  box-shadow: 0 2px 16px -8px rgba(15, 23, 42, 0.08);
+}
+
+html.light-theme #appHeader nav {
+  background-color: #f8fafc !important;
+  border-color: #e2e8f0 !important;
+}
+
+html.light-theme #mobileNavDrawer {
+  background-color: #ffffff !important;
+  border-color: #e2e8f0 !important;
+}
+
+/* Elevated white cards */
+html.light-theme .glass-panel,
+html.light-theme .glass-card {
+  background: rgba(255, 255, 255, 0.94) !important;
+  border: 1px solid #e2e8f0 !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    0 4px 20px -8px rgba(15, 23, 42, 0.08) !important;
+}
+
+html.light-theme a.glass-panel:hover {
+  background: #ffffff !important;
+  box-shadow: 0 12px 28px -12px rgba(2, 132, 199, 0.2) !important;
+}
+
+/* Dark surface utilities remapped cleanly for light mode */
+html.light-theme [class*="bg-dark-950"] { background-color: #f8fafc !important; }
+html.light-theme [class*="bg-dark-900"] { background-color: #ffffff !important; }
+html.light-theme [class*="bg-dark-850"] { background-color: #f1f5f9 !important; }
+html.light-theme [class*="bg-dark-800"] { background-color: #e2e8f0 !important; }
+html.light-theme [class*="bg-slate-900"] { background-color: #f8fafc !important; }
+html.light-theme [class*="bg-slate-800"] { background-color: #f1f5f9 !important; }
+
+/* Borders */
+html.light-theme [class*="border-slate-800"],
+html.light-theme [class*="border-slate-700"] {
+  border-color: #e2e8f0 !important;
+}
+
+/* Typography hierarchy */
+html.light-theme .text-white,
+html.light-theme .text-slate-100,
+html.light-theme .text-slate-200 {
+  color: #0f172a !important;
+}
+
+html.light-theme .text-slate-300 {
+  color: #334155 !important;
+}
+
+html.light-theme .text-slate-400,
+html.light-theme .text-slate-500 {
+  color: #475569 !important;
+}
+
+/* Crisp readable accent hues on light backgrounds (including 100/200 shades) */
+html.light-theme .text-sky-100,
+html.light-theme .text-sky-200,
+html.light-theme .text-sky-300,
+html.light-theme .text-sky-400 { color: #0369a1 !important; }
+html.light-theme .text-emerald-100,
+html.light-theme .text-emerald-200,
+html.light-theme .text-emerald-300,
+html.light-theme .text-emerald-400 { color: #047857 !important; }
+html.light-theme .text-amber-100,
+html.light-theme .text-amber-200,
+html.light-theme .text-amber-300,
+html.light-theme .text-amber-400 { color: #92400e !important; }
+html.light-theme .text-rose-100,
+html.light-theme .text-rose-200,
+html.light-theme .text-rose-300,
+html.light-theme .text-rose-400 { color: #9f1239 !important; }
+html.light-theme .text-violet-100,
+html.light-theme .text-violet-200,
+html.light-theme .text-violet-300,
+html.light-theme .text-violet-400 { color: #6d28d9 !important; }
+html.light-theme .text-purple-100,
+html.light-theme .text-purple-200,
+html.light-theme .text-purple-300,
+html.light-theme .text-purple-400 { color: #7e22ce !important; }
+html.light-theme .text-cyan-100,
+html.light-theme .text-cyan-200,
+html.light-theme .text-cyan-300,
+html.light-theme .text-cyan-400 { color: #0e7490 !important; }
+html.light-theme .text-blue-200,
+html.light-theme .text-blue-300,
+html.light-theme .text-blue-400 { color: #1d4ed8 !important; }
+
+/* Inputs & selects in light mode */
+html.light-theme input,
+html.light-theme select {
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+html.light-theme input::placeholder {
+  color: #64748b !important;
+}
+
+/* Map controls & HUD in light mode */
+html.light-theme .maplibregl-ctrl-group {
+  background-color: rgba(255, 255, 255, 0.95) !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12) !important;
+}
+html.light-theme .maplibregl-ctrl-icon {
+  filter: none !important;
+}
+html.light-theme .maplibregl-popup-content {
+  background: rgba(255, 255, 255, 0.98) !important;
+  color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+  box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.15) !important;
+}
+html.light-theme .maplibregl-ctrl-attrib {
+  background-color: rgba(255, 255, 255, 0.9) !important;
+  color: #475569 !important;
+  border-color: #e2e8f0 !important;
+}
+html.light-theme .brand-logo-img {
+  background-color: #0f172a !important;
+  border-color: #cbd5e1 !important;
+}
+html.light-theme .pin-beacon-tag {
+  background: rgba(255, 255, 255, 0.96);
+  color: #0f172a;
+  border-color: rgba(2, 132, 199, 0.4);
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.15);
+}
+
+/* Light theme scrollbars */
+html.light-theme ::-webkit-scrollbar-track { background: #f1f5f9; }
+html.light-theme ::-webkit-scrollbar-thumb { background: #cbd5e1; }
+html.light-theme ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
+
+/* ========================================================================= */
+/* MAP STACKING ISOLATION & THEME-AWARE MARKER POPUPS                        */
+/* Prevents parking/hospital/bus/node circles from overlapping the left HUD  */
+/* and ensures clicked popups look crisp in both Dark and Light themes.      */
+/* ========================================================================= */
+#urbanMapCanvas {
+  position: relative;
+  z-index: 1;
+  isolation: isolate;
+}
+
+#urbanMapTopLeftHUD {
+  z-index: 45 !important;
+}
+
+/* Open marker popups must always stack above nearby map marker circles */
+#urbanMapCanvas .maplibregl-popup {
+  z-index: 35 !important;
+}
+
+/* Ensure marker wrappers stay beneath open popups even on hover */
+#urbanMapCanvas .maplibregl-marker:hover {
+  z-index: 15 !important;
+}
+
+/* Base dark popup card */
+.sc-popup-card {
+  min-width: 230px;
+  font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+  background: #0f172a;
+  color: #e2e8f0;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid #334155;
+}
+
+.sc-popup-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+
+.sc-popup-title {
+  font-weight: 700;
+  font-size: 12px;
+  color: #f8fafc;
+}
+
+.sc-popup-sub {
+  font-size: 10px;
+  color: #94a3b8;
+  margin-bottom: 6px;
+}
+
+.sc-popup-highlight {
+  background: #020617;
+  border: 1px solid #1e293b;
+  border-radius: 6px;
+  padding: 6px;
+  margin-bottom: 6px;
+  font-size: 11px;
+}
+
+.sc-popup-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  font-size: 10px;
+  font-family: 'JetBrains Mono', monospace;
+  margin-bottom: 6px;
+}
+
+.sc-popup-tile {
+  background: #020617;
+  border: 1px solid rgba(51, 65, 85, 0.5);
+  color: #e2e8f0;
+  padding: 4px 6px;
+  border-radius: 6px;
+}
+
+.sc-popup-meta {
+  font-size: 9px;
+  color: #64748b;
+  font-family: 'JetBrains Mono', monospace;
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+/* Crisp Light Theme Popup & Marker Overrides */
+html.light-theme .sc-popup-card {
+  background: #ffffff;
+  color: #1e293b;
+  border-color: #cbd5e1;
+}
+
+html.light-theme .sc-popup-title {
+  color: #0f172a;
+}
+
+html.light-theme .sc-popup-sub {
+  color: #475569;
+}
+
+html.light-theme .sc-popup-highlight,
+html.light-theme .sc-popup-tile {
+  background: #f1f5f9;
+  border-color: #e2e8f0;
+  color: #0f172a;
+}
+
+html.light-theme .sc-popup-meta {
+  color: #64748b;
+}
+
+html.light-theme .parking-pill,
+html.light-theme .smartcity-healthcare-marker {
+  background: rgba(255, 255, 255, 0.96) !important;
+  color: #0f172a !important;
+}
+
+html.light-theme .maplibregl-popup-anchor-top .maplibregl-popup-tip {
+  border-bottom-color: #ffffff !important;
+}
+html.light-theme .maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+  border-top-color: #ffffff !important;
+}
+html.light-theme .maplibregl-popup-anchor-left .maplibregl-popup-tip {
+  border-right-color: #ffffff !important;
+}
+html.light-theme .maplibregl-popup-anchor-right .maplibregl-popup-tip {
+  border-left-color: #ffffff !important;
+}
+html.light-theme .maplibregl-popup-close-button {
+  color: #475569 !important;
+}
+html.light-theme .maplibregl-popup-close-button:hover {
+  color: #0f172a !important;
+  background: rgba(15, 23, 42, 0.08) !important;
+}
+
+/* ========================================================================= */
+/* EXECUTIVE BENTO-GRID COMMAND CENTER COMPONENTS                            */
+/* ========================================================================= */
+.bento-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+@media (max-width: 1024px) {
+  .bento-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 520px) {
+  .bento-kpi-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.bento-kpi-card {
+  --kpi-accent: rgba(56, 189, 248, 0.28);
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-card);
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.72) 0%, rgba(15, 23, 42, 0.88) 100%);
+  border: 1px solid var(--border-subtle);
+  padding: 1.15rem 1.25rem;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 10px 28px -14px rgba(2, 6, 23, 0.8);
+  transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
+}
+
+.bento-kpi-card::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 2px;
+  background: var(--kpi-accent);
+  opacity: 0.9;
+}
+
+.bento-kpi-card:hover {
+  transform: translateY(-3px);
+  border-color: var(--kpi-accent);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 16px 36px -14px rgba(2, 6, 23, 0.9);
+}
+
+.bento-kpi-label {
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #94a3b8;
+}
+
+.bento-kpi-value {
+  font-family: 'Inter', 'JetBrains Mono', sans-serif;
+  font-size: 2.15rem;
+  line-height: 1.05;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #f8fafc;
+  font-variant-numeric: tabular-nums;
+}
+
+.bento-kpi-unit {
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: #94a3b8;
+}
+
+.bento-kpi-sub {
+  font-size: 0.72rem;
+  color: #94a3b8;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Header pulsing LIVE pill badge */
+.sc-live-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.28rem 0.65rem;
+  border-radius: 9999px;
+  background: rgba(16, 185, 129, 0.12);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  color: #34d399;
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+/* Consistent dark-theme chart wells */
+canvas {
+  max-width: 100%;
+}
+
+/* Light theme Bento KPI overrides */
+html.light-theme .bento-kpi-card {
+  background: linear-gradient(180deg, #ffffff 0%, #f8fafc 100%);
+  border-color: #e2e8f0;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.9),
+    0 6px 20px -10px rgba(15, 23, 42, 0.12);
+}
+
+html.light-theme .bento-kpi-value {
+  color: #0f172a;
+}
+
+html.light-theme .bento-kpi-label,
+html.light-theme .bento-kpi-unit,
+html.light-theme .bento-kpi-sub {
+  color: #475569;
+}
+
+html.light-theme .sc-live-pill {
+  background: rgba(16, 185, 129, 0.1);
+  border-color: rgba(5, 150, 105, 0.3);
+  color: #047857;
+}
+
+/* Ensure zero horizontal page overflow across all viewports */
+html, body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
+/* ========================================================================= */
+/* CALM CONTROL ROOM DESIGN SYSTEM (v2)                                      */
+/* Neutral surfaces, color reserved for status, WCAG AA, tabular numerals,   */
+/* 8px grid, 44px mobile touch targets, reduced-motion compliant.            */
+/* ========================================================================= */
+:root {
+  --sc-bg: #0b1120;
+  --sc-surface: #111827;
+  --sc-surface-2: #162032;
+  --sc-surface-hover: #1b273c;
+  --sc-border: #243044;
+  --sc-border-strong: #334155;
+  --sc-text: #f1f5f9;
+  --sc-text-muted: #94a3b8;
+  --sc-text-subtle: #94a3b8;
+  --sc-accent: #38bdf8;
+  --sc-accent-soft: rgba(56, 189, 248, 0.12);
+  --sc-accent-border: rgba(56, 189, 248, 0.35);
+  --sc-good: #34d399;
+  --sc-good-soft: rgba(16, 185, 129, 0.12);
+  --sc-good-border: rgba(16, 185, 129, 0.35);
+  --sc-warn: #fbbf24;
+  --sc-warn-soft: rgba(245, 158, 11, 0.12);
+  --sc-warn-border: rgba(245, 158, 11, 0.35);
+  --sc-danger: #fb7185;
+  --sc-danger-soft: rgba(244, 63, 94, 0.14);
+  --sc-danger-border: rgba(244, 63, 94, 0.4);
+  --sc-sim: #c4b5fd;
+  --sc-sim-soft: rgba(139, 92, 246, 0.10);
+  --sc-sim-border: rgba(167, 139, 250, 0.45);
+  --sc-radius: 12px;
+  --sc-radius-sm: 8px;
+}
+
+html.light-theme {
+  --sc-bg: #f4f6f9;
+  --sc-surface: #ffffff;
+  --sc-surface-2: #f8fafc;
+  --sc-surface-hover: #f1f5f9;
+  --sc-border: #e2e8f0;
+  --sc-border-strong: #cbd5e1;
+  --sc-text: #0f172a;
+  --sc-text-muted: #475569;
+  --sc-text-subtle: #475569;
+  --sc-accent: #0369a1;
+  --sc-accent-soft: #e0f2fe;
+  --sc-accent-border: #7dd3fc;
+  --sc-good: #047857;
+  --sc-good-soft: #ecfdf5;
+  --sc-good-border: #6ee7b7;
+  --sc-warn: #b45309;
+  --sc-warn-soft: #fffbeb;
+  --sc-warn-border: #fcd34d;
+  --sc-danger: #be123c;
+  --sc-danger-soft: #fff1f2;
+  --sc-danger-border: #fda4af;
+  --sc-sim: #6d28d9;
+  --sc-sim-soft: #f5f3ff;
+  --sc-sim-border: #c4b5fd;
+}
+
+/* Flat calm canvas (remove distracting radial gradients & entrance bounces) */
+body,
+html.light-theme body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  background-color: var(--sc-bg) !important;
+  background-image: none !important;
+  color: var(--sc-text) !important;
+}
+
+main > * {
+  animation: none !important;
+}
+
+/* Reduced motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Typography helpers */
+.sc-text { color: var(--sc-text); }
+.sc-text-muted { color: var(--sc-text-muted); }
+.sc-tabular { font-variant-numeric: tabular-nums; }
+.sc-section-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sc-text-muted);
+}
+
+/* Skip to main content link */
+.sc-skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 8px;
+  z-index: 100;
+  padding: 0.5rem 1rem;
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-accent);
+  color: #0b1120;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.sc-skip-link:focus {
+  left: 16px;
+}
+
+/* Header, Nav Bar & Footer */
+.sc-header,
+html.light-theme #appHeader > header {
+  background-color: var(--sc-surface) !important;
+  border-bottom: 1px solid var(--sc-border) !important;
+  box-shadow: none !important;
+}
+
+.sc-nav-bar,
+html.light-theme #appHeader nav {
+  background-color: var(--sc-surface-2) !important;
+  border-top: 1px solid var(--sc-border) !important;
+}
+
+.sc-nav-tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--sc-text-muted);
+  border-bottom: 2px solid transparent;
+  white-space: nowrap;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.sc-nav-tab:hover {
+  color: var(--sc-text);
+}
+.sc-nav-tab--active {
+  color: var(--sc-accent);
+  font-weight: 600;
+  border-bottom-color: var(--sc-accent);
+}
+
+.sc-mobile-drawer,
+html.light-theme #mobileNavDrawer {
+  background-color: var(--sc-surface) !important;
+  border-top: 1px solid var(--sc-border) !important;
+}
+
+.sc-mobile-nav-link {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 44px;
+  padding: 0.625rem 0.75rem;
+  border-radius: var(--sc-radius-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--sc-text-muted);
+  border: 1px solid transparent;
+}
+.sc-mobile-nav-link:hover {
+  color: var(--sc-text);
+  background: var(--sc-surface-hover);
+}
+.sc-mobile-nav-link--active {
+  color: var(--sc-accent);
+  background: var(--sc-accent-soft);
+  border-color: var(--sc-accent-border);
+  font-weight: 600;
+}
+
+.sc-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 40px;
+  border-radius: var(--sc-radius-sm);
+  border: 1px solid var(--sc-border);
+  background: var(--sc-surface-2);
+  color: var(--sc-text-muted);
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+.sc-icon-btn:hover {
+  color: var(--sc-text);
+  border-color: var(--sc-border-strong);
+  background: var(--sc-surface-hover);
+}
+@media (max-width: 767px) {
+  .sc-icon-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+.sc-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  border: 1px solid var(--sc-border);
+  white-space: nowrap;
+}
+.sc-chip--neutral {
+  background: var(--sc-surface-2);
+  color: var(--sc-text-muted);
+}
+.sc-chip--info {
+  background: var(--sc-accent-soft);
+  color: var(--sc-accent);
+  border-color: var(--sc-accent-border);
+}
+
+.sc-timestamp-chip {
+  padding: 0.375rem 0.625rem;
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-surface-2);
+  border: 1px solid var(--sc-border);
+  font-size: 0.75rem;
+  color: var(--sc-text-muted);
+  white-space: nowrap;
+}
+
+.sc-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid var(--sc-border);
+  white-space: nowrap;
+}
+.sc-status-pill--neutral {
+  background: var(--sc-surface-2);
+  color: var(--sc-text-muted);
+}
+
+/* Primary flat panels */
+.sc-panel {
+  background: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+}
+.sc-subpanel {
+  background: var(--sc-surface-2);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius-sm);
+}
+
+/* Semantic badges (text + dot, high contrast in both themes) */
+.sc-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.1875rem 0.5rem;
+  border-radius: 9999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  border: 1px solid var(--sc-border);
+  white-space: nowrap;
+  max-width: 100%;
+}
+.sc-badge--good {
+  background: var(--sc-good-soft);
+  color: var(--sc-good);
+  border-color: var(--sc-good-border);
+}
+.sc-badge--warn {
+  background: var(--sc-warn-soft);
+  color: var(--sc-warn);
+  border-color: var(--sc-warn-border);
+}
+.sc-badge--danger {
+  background: var(--sc-danger-soft);
+  color: var(--sc-danger);
+  border-color: var(--sc-danger-border);
+}
+.sc-badge--neutral {
+  background: var(--sc-surface-2);
+  color: var(--sc-text-muted);
+  border-color: var(--sc-border);
+}
+
+.sc-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  flex-shrink: 0;
+}
+.sc-dot--good { background: var(--sc-good); }
+.sc-dot--warn { background: var(--sc-warn); }
+.sc-dot--danger { background: var(--sc-danger); }
+.sc-dot--neutral { background: var(--sc-text-muted); }
+
+/* Contextual Alert Banner */
+.sc-alert-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: var(--sc-radius);
+  border: 1px solid var(--sc-border);
+  background: var(--sc-surface);
+  font-size: 0.875rem;
+}
+.sc-alert-bar[data-tone="danger"] {
+  background: var(--sc-danger-soft);
+  border-color: var(--sc-danger-border);
+  color: var(--sc-danger);
+}
+.sc-alert-bar[data-tone="warn"] {
+  background: var(--sc-warn-soft);
+  border-color: var(--sc-warn-border);
+  color: var(--sc-warn);
+}
+
+/* Buttons — clear separation of Real vs Simulation/Demo controls */
+.sc-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 40px;
+  padding: 0.5rem 0.875rem;
+  border-radius: var(--sc-radius-sm);
+  border: 1px solid var(--sc-border-strong);
+  background: var(--sc-surface-2);
+  color: var(--sc-text);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.sc-btn:hover {
+  background: var(--sc-surface-hover);
+  border-color: var(--sc-accent-border);
+}
+.sc-btn--primary {
+  background: var(--sc-accent-soft);
+  border-color: var(--sc-accent-border);
+  color: var(--sc-accent);
+}
+.sc-btn--sim {
+  background: var(--sc-sim-soft);
+  border: 1px dashed var(--sc-sim-border);
+  color: var(--sc-sim);
+}
+@media (max-width: 767px) {
+  .sc-btn { min-height: 44px; }
+}
+
+/* Calm KPI strip (replaces glowing bento-kpi-card) */
+.sc-kpi-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 1rem;
+}
+@media (max-width: 1024px) {
+  .sc-kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 359px) {
+  .sc-kpi-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+.sc-kpi-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 0.5rem;
+  padding: 1rem 1.25rem;
+  border-radius: var(--sc-radius);
+  background: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-top: 2px solid var(--sc-border);
+}
+.sc-kpi-card[data-tone="good"] { border-top-color: var(--sc-good); }
+.sc-kpi-card[data-tone="warn"] { border-top-color: var(--sc-warn); }
+.sc-kpi-card[data-tone="danger"] { border-top-color: var(--sc-danger); }
+
+.sc-kpi-value {
+  font-size: 2.25rem;
+  line-height: 1.1;
+  font-weight: 700;
+  letter-spacing: -0.025em;
+  color: var(--sc-text);
+  font-variant-numeric: tabular-nums;
+}
+@media (max-width: 640px) {
+  .sc-kpi-value { font-size: 1.75rem; }
+}
+
+.sc-kpi-unit {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--sc-text-muted);
+}
+
+/* Collapsible <details> secondary panel */
+.sc-details {
+  background: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  border-radius: var(--sc-radius);
+}
+.sc-details > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem 1.25rem;
+  min-height: 48px;
+  cursor: pointer;
+  user-select: none;
+}
+.sc-details > summary::-webkit-details-marker {
+  display: none;
+}
+.sc-details-chevron {
+  transition: transform 0.15s ease;
+  color: var(--sc-text-muted);
+}
+.sc-details[open] .sc-details-chevron {
+  transform: rotate(180deg);
+}
+
+/* Clean module directory row/card */
+.sc-module-link {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 1rem;
+  min-height: 64px;
+  border-radius: var(--sc-radius);
+  background: var(--sc-surface);
+  border: 1px solid var(--sc-border);
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.sc-module-link:hover {
+  border-color: var(--sc-accent-border);
+  background: var(--sc-surface-hover);
+}
+
+/* Footer */
+.sc-footer,
+html.light-theme footer.sc-footer {
+  background: var(--sc-surface) !important;
+  border-top: 1px solid var(--sc-border) !important;
+  color: var(--sc-text-muted) !important;
+  box-shadow: none !important;
+}
+
+/* Suppress oversized decorative blurs on calm panels */
+.sc-panel .blur-3xl,
+.glass-panel .blur-3xl,
+.glass-card .blur-3xl {
+  display: none !important;
+}
+
+/* Accessible focus outline */
+a:focus-visible,
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+summary:focus-visible {
+  outline: 2px solid var(--sc-accent);
+  outline-offset: 2px;
+}
+
+/* Search chips */
+.sc-search-chip {
+  min-height: 36px;
+  padding: 0.375rem 0.75rem;
+  border-radius: var(--sc-radius-sm);
+  border: 1px solid var(--sc-border);
+  background: var(--sc-surface-2);
+  color: var(--sc-text-muted);
+  font-size: 0.75rem;
+  font-weight: 500;
+  white-space: nowrap;
+  flex-shrink: 0;
+  cursor: pointer;
+  transition: color 0.15s ease, border-color 0.15s ease;
+}
+.sc-search-chip:hover {
+  color: var(--sc-text);
+  border-color: var(--sc-accent-border);
+}
+@media (max-width: 767px) {
+  .sc-search-chip { min-height: 44px; display: inline-flex; align-items: center; }
+}
+
+/* High-contrast Emergency / SOS Hazard Banner (Dark & Light) */
+#healthHazardBanner {
+  background: var(--sc-danger-soft) !important;
+  border: 1px solid var(--sc-danger-border) !important;
+  border-left: 4px solid #e11d48 !important;
+  color: #ffe4e6 !important;
+  padding: 0.875rem 1rem !important;
+  border-radius: var(--sc-radius-sm) !important;
+}
+#healthHazardBanner button {
+  min-height: 36px;
+  padding: 0.375rem 0.75rem !important;
+  border-radius: 6px !important;
+  font-weight: 600 !important;
+  background: rgba(244, 63, 94, 0.22) !important;
+  border: 1px solid rgba(251, 113, 133, 0.55) !important;
+  color: #fff1f2 !important;
+}
+#healthHazardBanner button:hover {
+  background: rgba(244, 63, 94, 0.35) !important;
+}
+
+html.light-theme #healthHazardBanner {
+  background: #fff1f2 !important;
+  border-color: #fda4af !important;
+  border-left-color: #be123c !important;
+  color: #881337 !important;
+}
+html.light-theme #healthHazardBanner button {
+  background: #ffffff !important;
+  border-color: #fb7185 !important;
+  color: #9f1239 !important;
+}
+html.light-theme #healthHazardBanner button:hover {
+  background: #ffe4e6 !important;
+}
+
+/* Prevent broken-image box before live weather icon URL loads */
+#weatherConditionIcon[src=""] {
+  visibility: hidden;
+}
+
+/* ========================================================================= */
+/* LIVE MAP: GROUPED TOOLBAR & MOBILE BOTTOM-SHEET HUD                       */
+/* Keeps all map-layers.js hooks intact while freeing the map on 375px.      */
+/* ========================================================================= */
+.sc-toolbar-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.sc-toolbar-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sc-text-muted);
+  white-space: nowrap;
+}
+
+.sc-sim-zone {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.5rem 0.625rem;
+  border-radius: var(--sc-radius-sm);
+  border: 1px dashed var(--sc-sim-border);
+  background: var(--sc-sim-soft);
+}
+
+.sc-sim-label {
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--sc-sim);
+  white-space: nowrap;
+}
+
+/* Calm HUD surface respecting Dark & Light themes */
+#urbanMapTopLeftHUD {
+  background: var(--sc-surface) !important;
+  border: 1px solid var(--sc-border-strong) !important;
+  box-shadow: 0 8px 24px -8px rgba(0, 0, 0, 0.35) !important;
+  border-radius: var(--sc-radius) !important;
+  color: var(--sc-text) !important;
+}
+
+#hudCollapsibleBody::-webkit-scrollbar { width: 4px; }
+#hudCollapsibleBody::-webkit-scrollbar-track { background: transparent; }
+#hudCollapsibleBody::-webkit-scrollbar-thumb { background: var(--sc-border-strong); border-radius: 4px; }
+
+/* Mobile bottom sheet transformation (<768px) — zero JS changes needed */
+@media (max-width: 767px) {
+  #urbanMapTopLeftHUD {
+    top: auto !important;
+    bottom: 8px !important;
+    left: 8px !important;
+    right: 8px !important;
+    width: auto !important;
+    max-width: none !important;
+  }
+
+  #urbanMapTopLeftHUD #hudToggleCollapseBtn {
+    min-width: 44px;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  #urbanMapTopLeftHUD #hudCollapsibleBody {
+    max-height: 42vh !important;
+  }
+
+  #urbanMapTopLeftHUD label {
+    min-height: 40px;
+  }
 }
 

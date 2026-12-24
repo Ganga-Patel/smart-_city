@@ -112,11 +112,7 @@ function getMapplsCredentials() {
     }
   }
 
-  // Serverless fallback default (e.g. Vercel deployment where .env is not packaged)
-  const DEFAULT_MAPPLS_REST_KEY = '016cc398f80d551ad31ba077b38f5045';
-  if (isPlaceholder(restApiKey) && isPlaceholder(clientId) && isPlaceholder(clientSecret)) {
-    restApiKey = DEFAULT_MAPPLS_REST_KEY;
-  }
+  // Strictly read credentials from environment variables / local .env / local txt file (no hardcoded fallback)
 
   const hasOAuth = !isPlaceholder(clientId) && !isPlaceholder(clientSecret);
   const hasStaticKey = !isPlaceholder(restApiKey);

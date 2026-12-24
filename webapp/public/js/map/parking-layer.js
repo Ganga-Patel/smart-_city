@@ -65,12 +65,12 @@ export class SmartCityParkingLayer {
     }).join('');
 
     return `
-      <div style="min-width:230px;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:10px;border:1px solid #334155;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-          <span style="font-weight:700;font-size:12px;color:#fff;">🅿️ ${escapeHtml(lot.name)}</span>
+      <div class="sc-popup-card">
+        <div class="sc-popup-header">
+          <span class="sc-popup-title">🅿️ ${escapeHtml(lot.name)}</span>
           <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:${st.bg};color:${st.color};border:1px solid ${st.color}66;">${st.label}</span>
         </div>
-        <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">
+        <div class="sc-popup-sub">
           ${escapeHtml(lot.address || '')} &bull; ${lot.availableSlots}/${lot.totalSlots} Bays Free (${lot.occupancyPct}% occ.) &bull; Updated ${new Date().toLocaleTimeString('en-GB')}
         </div>
         <div style="display:flex;flex-wrap:wrap;gap:4px;">
@@ -104,7 +104,7 @@ export class SmartCityParkingLayer {
         const el = document.createElement('div');
         el.style.display = this.isVisible ? 'flex' : 'none';
         el.style.cursor = 'pointer';
-        el.style.zIndex = '30';
+        el.style.zIndex = '5';
         el.innerHTML = badgeHtml;
 
         const popup = new window.maplibregl.Popup({ offset: 14, closeButton: true, maxWidth: '300px' })

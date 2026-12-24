@@ -1,0 +1,469 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="pageTitle">Live Urban Map — Smart City Platform</title>
+  <link rel="icon" type="image/png" href="/logo/logo-dark-hd.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .brand-logo-img {
+      background-image: url('/logo/logo-dark-square.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background-color: #0f172a;
+      border: 1px solid #334155;
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' },
+            dark: { 950: '#0b1120', 900: '#111827', 850: '#162032', 800: '#1e293b', 700: '#334155' }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link href="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.css" rel="stylesheet" />
+  <script src="https://unpkg.com/maplibre-gl@3.6.2/dist/maplibre-gl.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="map" class="min-h-screen flex flex-col antialiased">
+
+  <div id="appHeader"></div>
+
+  <main id="mainContent" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-4 space-y-4">
+
+    <!-- ================= 1. COMPACT LOCATION SEARCH ================= -->
+    <section id="topSearchSection" aria-label="Map location search" class="relative z-30 sc-panel p-3 sm:p-4 space-y-2.5">
+      <div class="flex flex-col md:flex-row md:items-center gap-2.5">
+        <div class="relative flex-1 min-w-0">
+          <label for="mapSearchInput" class="sr-only">Search any city or location worldwide</label>
+          <div class="relative flex items-center">
+            <div class="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none sc-text-muted">
+              <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+            </div>
+            <input
+              type="text"
+              id="mapSearchInput"
+              placeholder="Search city or location on map..."
+              autocomplete="off"
+              class="w-full min-h-[44px] pl-10 pr-20 rounded-lg bg-dark-950/90 border border-slate-700 text-sm text-white placeholder-slate-400 focus:outline-none focus:border-sky-500"
+            >
+            <div class="absolute inset-y-0 right-0 pr-2 flex items-center gap-1">
+              <div id="mapSearchSpinner" class="hidden" aria-label="Searching">
+                <i data-lucide="loader-2" class="w-4 h-4 text-sky-400 animate-spin" aria-hidden="true"></i>
+              </div>
+              <button
+                type="button"
+                id="mapSearchClearBtn"
+                title="Clear search"
+                aria-label="Clear search"
+                class="hidden min-w-[36px] min-h-[36px] flex items-center justify-center rounded-md sc-text-muted hover:text-white cursor-pointer"
+              >
+                <i data-lucide="x" class="w-4 h-4" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <div
+            id="mapSearchResults"
+            role="listbox"
+            aria-label="Search suggestions"
+            class="hidden absolute top-full left-0 right-0 mt-1.5 max-h-72 overflow-y-auto rounded-lg bg-dark-900 border border-slate-700 z-50 divide-y divide-slate-800"
+          ></div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            id="useNearestLocationBtn"
+            title="Detect and switch to your nearest GPS location"
+            class="sc-btn sc-btn--primary min-h-[44px]"
+          >
+            <i data-lucide="crosshair" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span>Nearest Location</span>
+          </button>
+
+          <div id="currentActiveLocationPill" class="hidden lg:flex items-center gap-2 min-h-[44px] px-3 rounded-lg sc-subpanel text-xs">
+            <span class="sc-dot sc-dot--good" aria-hidden="true"></span>
+            <span class="sc-text-muted">Active:</span>
+            <span id="activeLocationBadgeName" class="font-semibold sc-text truncate max-w-[140px]">Detecting...</span>
+          </div>
+        </div>
+      </div>
+
+      <div id="mapSearchChips" class="flex items-center gap-1.5 overflow-x-auto nav-strip-scroll">
+        <span class="text-xs font-medium sc-text-muted shrink-0 mr-1">Quick:</span>
+        <button type="button" data-landmark-name="Mumbai" data-lat="19.0760" data-lon="72.8777" class="sc-search-chip">Mumbai</button>
+        <button type="button" data-landmark-name="Delhi" data-lat="28.6139" data-lon="77.2090" class="sc-search-chip">Delhi</button>
+        <button type="button" data-landmark-name="Bengaluru" data-lat="12.9716" data-lon="77.5946" class="sc-search-chip">Bengaluru</button>
+        <button type="button" data-landmark-name="Ahmedabad" data-lat="23.0225" data-lon="72.5714" class="sc-search-chip">Ahmedabad</button>
+        <button type="button" data-landmark-name="London" data-lat="51.5074" data-lon="-0.1278" class="sc-search-chip">London</button>
+        <button type="button" data-landmark-name="New York" data-lat="40.7128" data-lon="-74.0060" class="sc-search-chip">New York</button>
+        <button type="button" data-landmark-name="Tokyo" data-lat="35.6762" data-lon="139.6503" class="sc-search-chip">Tokyo</button>
+        <button type="button" data-landmark-name="Dubai" data-lat="25.2048" data-lon="55.2708" class="sc-search-chip">Dubai</button>
+      </div>
+    </section>
+
+    <!-- ================= 2. MAP WORKSPACE ================= -->
+    <section id="urbanMapSection" aria-label="Interactive urban telemetry map" class="sc-panel p-3 sm:p-4 space-y-3">
+
+      <!-- Grouped Toolbar: View | Layers | Simulate (visually separated) -->
+      <div class="flex flex-col xl:flex-row xl:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+
+        <!-- Left: Title + Status (Layers indicator) + View Controls -->
+        <div class="flex flex-wrap items-center justify-between xl:justify-start gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <i data-lucide="map" class="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true"></i>
+            <div class="min-w-0">
+              <div class="flex items-center gap-2 flex-wrap">
+                <h2 class="text-sm sm:text-base font-bold sc-text tracking-tight">Urban Live Map</h2>
+                <span id="mapStatusPill" class="sc-badge sc-badge--good">
+                  <span class="sc-dot sc-dot--good" aria-hidden="true"></span>
+                  <span id="mapStatusText">Map Active</span>
+                </span>
+              </div>
+              <p id="mapLocationSubtitle" class="text-xs sc-text-muted truncate">Spatial layers controlled from HUD</p>
+            </div>
+          </div>
+
+          <div class="sc-toolbar-group pl-0 xl:pl-3 xl:border-l xl:border-slate-800" role="group" aria-label="View controls">
+            <span class="sc-toolbar-label hidden sm:inline">View</span>
+            <button id="mapResetBtn" type="button" title="Center map camera on active location" class="sc-btn min-h-[38px] py-1.5 px-2.5 text-xs">
+              <i data-lucide="locate-fixed" class="w-3.5 h-3.5 text-sky-400" aria-hidden="true"></i>
+              <span id="mapResetText" class="hidden sm:inline">Center</span>
+            </button>
+            <button id="mapFullscreenBtn" type="button" title="Toggle fullscreen map view" class="sc-btn min-h-[38px] py-1.5 px-2.5 text-xs">
+              <i id="mapFullscreenIcon" data-lucide="maximize" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span id="mapFullscreenText" class="hidden sm:inline">Fullscreen</span>
+            </button>
+            <button id="mapToggleVisibilityBtn" type="button" title="Collapse or expand map canvas" class="sc-btn min-h-[38px] py-1.5 px-2.5 text-xs">
+              <i id="mapToggleVisibilityIcon" data-lucide="chevron-up" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              <span id="mapToggleVisibilityText" class="hidden sm:inline">Hide Map</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Right: Visually Separated Simulation / Demo Controls -->
+        <div class="sc-sim-zone" role="group" aria-label="Simulation and demo controls">
+          <span class="sc-sim-label flex items-center gap-1">
+            <i data-lucide="flask-conical" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            Simulate
+          </span>
+          <button id="simulateEspNodeBtn" type="button" title="Simulated: move mobile ESP8266+GPS patrol node" class="sc-btn sc-btn--sim min-h-[38px] py-1.5 px-2.5 text-xs">
+            <i data-lucide="radio" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span class="hidden sm:inline">ESP+GPS</span>
+            <span id="espNodesCountBadge" class="sc-tabular text-[11px] opacity-90">0</span>
+          </button>
+          <button id="mapSimulateParkingBtn" type="button" title="Simulated: trigger car entry/exit on parking lots" class="sc-btn sc-btn--sim min-h-[38px] py-1.5 px-2.5 text-xs">
+            <i data-lucide="car" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Parking</span>
+            <span id="mapParkingCountBadge" class="sc-tabular text-[11px] opacity-90">--/--</span>
+          </button>
+          <button id="mapSimulateAttackBtn" type="button" title="Simulated: inject malicious node attack for quarantine demo" class="sc-btn sc-btn--sim min-h-[38px] py-1.5 px-2.5 text-xs">
+            <i data-lucide="shield-alert" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Attack</span>
+            <span id="mapQuarantinedBadge" class="sc-tabular text-[11px] opacity-90">0</span>
+          </button>
+          <button id="mapStepTransitBtn" type="button" title="Simulated: step city buses one GPS tick along routes" class="sc-btn sc-btn--sim min-h-[38px] py-1.5 px-2.5 text-xs">
+            <i data-lucide="bus" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Step Buses</span>
+            <span id="mapTransitCountBadge" class="sc-tabular text-[11px] opacity-90">3</span>
+          </button>
+          <button id="mapAutoTransitBtn" type="button" title="Simulated: toggle continuous bus GPS movement every 2s" class="sc-btn sc-btn--sim min-h-[38px] py-1.5 px-2.5 text-xs">
+            <i data-lucide="play" class="w-3.5 h-3.5" aria-hidden="true"></i>
+            <span id="mapAutoTransitLabel" class="hidden sm:inline">Auto-Track</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Collapsible Map Body -->
+      <div id="urbanMapBody" class="space-y-3">
+        <!-- Map Viewport: Maximized height -->
+        <div class="relative w-full h-[64vh] min-h-[460px] lg:h-[calc(100vh-220px)] lg:min-h-[540px] rounded-lg overflow-hidden border border-slate-800 bg-dark-950">
+
+          <!-- Loading Skeleton Overlay -->
+          <div id="mapLoadingSkeleton" role="status" aria-live="polite" class="absolute inset-0 z-10 flex items-center justify-center bg-dark-950/90 transition-opacity duration-300">
+            <div class="flex items-center gap-3 px-4 py-3 rounded-lg sc-panel">
+              <i data-lucide="loader-2" class="w-4 h-4 text-sky-400 animate-spin" aria-hidden="true"></i>
+              <span class="text-xs font-semibold sc-text">Loading spatial map canvas...</span>
+            </div>
+          </div>
+
+          <!-- Corner HUD (Desktop) / Bottom Sheet (Mobile <768px via CSS) -->
+          <div id="urbanMapTopLeftHUD" class="absolute top-3 left-3 z-[45] w-[280px] sm:w-[300px] overflow-hidden select-none">
+            <!-- HUD Header & Collapse/Expand Button -->
+            <div class="px-3 py-2 bg-dark-900/95 border-b border-slate-800 flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="sc-dot sc-dot--good" aria-hidden="true"></span>
+                <div class="min-w-0">
+                  <div id="hudLocationName" class="text-xs font-bold sc-text truncate" title="Current Selected Location">Active Location</div>
+                  <div id="hudLocationSubtitle" class="text-[11px] sc-text-muted truncate">Detecting telemetry node...</div>
+                </div>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <span id="hudLocationBadge" class="sc-chip sc-chip--info text-[10px] py-0.5 px-1.5 font-mono">LOC</span>
+                <button
+                  type="button"
+                  id="hudToggleCollapseBtn"
+                  title="Collapse or expand map HUD"
+                  aria-label="Collapse or expand map layers and summary"
+                  class="p-1.5 rounded-md sc-text-muted hover:text-white cursor-pointer"
+                >
+                  <i id="hudToggleCollapseIcon" data-lucide="chevron-up" class="w-4 h-4" aria-hidden="true"></i>
+                </button>
+              </div>
+            </div>
+
+            <!-- Scrollable Collapsible Body -->
+            <div id="hudCollapsibleBody" class="p-2.5 space-y-2.5 max-h-[300px] lg:max-h-[430px] overflow-y-auto opacity-100">
+
+              <!-- Layer Filter Toggles (first in HUD on mobile/desktop for fast layer control) -->
+              <div class="space-y-1.5" role="group" aria-label="Map layer filters">
+                <div class="flex items-center justify-between">
+                  <span class="sc-toolbar-label flex items-center gap-1.5">
+                    <i data-lucide="layers" class="w-3 h-3 text-sky-400" aria-hidden="true"></i>
+                    Layers
+                  </span>
+                  <span class="text-[10px] sc-text-muted">Toggle overlays</span>
+                </div>
+
+                <div class="grid grid-cols-2 gap-1.5">
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleWeather" checked class="w-3.5 h-3.5 rounded text-sky-500">
+                    <i data-lucide="cloud-sun" class="w-3 h-3 text-sky-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">Weather</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleTemperature" checked class="w-3.5 h-3.5 rounded text-rose-500">
+                    <i data-lucide="thermometer" class="w-3 h-3 text-rose-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">Thermal</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleTraffic" checked class="w-3.5 h-3.5 rounded text-amber-500">
+                    <i data-lucide="car" class="w-3 h-3 text-amber-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">Traffic</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleAirQuality" checked class="w-3.5 h-3.5 rounded text-emerald-500">
+                    <i data-lucide="wind" class="w-3 h-3 text-emerald-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">Air Quality</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleEspNodes" checked class="w-3.5 h-3.5 rounded text-emerald-500">
+                    <i data-lucide="cpu" class="w-3 h-3 text-emerald-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">ESP Nodes</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleParking" checked class="w-3.5 h-3.5 rounded text-sky-500">
+                    <i data-lucide="parking-circle" class="w-3 h-3 text-sky-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">Parking</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleTransit" checked class="w-3.5 h-3.5 rounded text-purple-500">
+                    <i data-lucide="bus" class="w-3 h-3 text-purple-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">City Buses</span>
+                  </label>
+
+                  <label class="flex items-center gap-1.5 px-2 py-1.5 rounded-md sc-subpanel text-xs font-medium sc-text cursor-pointer">
+                    <input type="checkbox" id="layerToggleHealthcare" checked class="w-3.5 h-3.5 rounded text-rose-500">
+                    <i data-lucide="heart-pulse" class="w-3 h-3 text-rose-400 shrink-0" aria-hidden="true"></i>
+                    <span class="truncate text-[11px]">Hospitals</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="border-t border-slate-800"></div>
+
+              <!-- Telemetry Summary Cards -->
+              <div id="hudTelemetryContainer" class="space-y-1.5">
+                <div id="hudWeatherCard" title="Open weather details on Overview" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <img id="hudWeatherIcon" src="https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0001_sunny.png" class="w-5 h-5 rounded shrink-0" alt="Weather">
+                    <div class="min-w-0">
+                      <div class="text-[10px] font-semibold uppercase text-sky-400">Weather</div>
+                      <div id="hudWeatherCondition" class="text-xs font-medium sc-text truncate">--</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div id="hudRainProb" class="text-xs font-semibold sc-tabular sc-text">--</div>
+                    <div class="text-[10px] sc-text-muted">Rain</div>
+                  </div>
+                </div>
+
+                <div id="hudTemperatureCard" title="Open temperature details on Overview" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="thermometer" class="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <div class="text-[10px] font-semibold uppercase text-rose-400">Temperature</div>
+                      <div id="hudThermalZone" class="text-[11px] font-medium sc-text-muted truncate">--</div>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div id="hudTemperature" class="text-xs font-bold sc-tabular sc-text">--</div>
+                  </div>
+                </div>
+
+                <div id="hudTrafficCard" title="Open traffic details on Overview" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="car" class="w-4 h-4 text-amber-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <div class="text-[10px] font-semibold uppercase text-amber-400">Traffic</div>
+                      <span id="hudTrafficStatus" class="text-[11px] font-medium sc-text-muted">--</span>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div id="hudTrafficSpeed" class="text-xs font-bold sc-tabular sc-text">--</div>
+                    <div id="hudTrafficCongestion" class="text-[10px] sc-tabular sc-text-muted">--</div>
+                  </div>
+                </div>
+
+                <div id="hudAirQualityCard" title="Open air quality details on Overview" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="wind" class="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <div class="text-[10px] font-semibold uppercase text-emerald-400">Air Quality</div>
+                      <span id="hudAqiStatus" class="text-[11px] font-medium sc-text-muted">--</span>
+                    </div>
+                  </div>
+                  <div class="text-right shrink-0">
+                    <div id="hudAqiVal" class="text-xs font-bold sc-tabular sc-text">--</div>
+                    <div id="hudPm25Val" class="text-[10px] sc-tabular sc-text-muted">--</div>
+                  </div>
+                </div>
+
+                <div id="hudEspNodesCard" class="p-2 rounded-md sc-subpanel flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="cpu" class="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <span class="text-[10px] font-semibold uppercase text-emerald-400 block">ESP Nodes</span>
+                      <span id="hudEspNodesDetail" class="text-[10px] sc-text-muted truncate block">Use Simulate ESP+GPS</span>
+                    </div>
+                  </div>
+                  <span id="hudEspNodesCount" class="text-xs font-semibold sc-tabular sc-text shrink-0">0 Live</span>
+                </div>
+
+                <div id="hudParkingCard" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="parking-circle" class="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <span class="text-[10px] font-semibold uppercase text-sky-400 block">Parking</span>
+                      <span id="hudParkingDetail" class="text-[10px] sc-text-muted truncate block">3 Anand Lots</span>
+                    </div>
+                  </div>
+                  <span id="hudParkingAvail" class="text-xs font-semibold sc-tabular sc-text shrink-0">--/--</span>
+                </div>
+
+                <div id="hudSecurityCard" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="shield-check" class="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <span class="text-[10px] font-semibold uppercase text-rose-400 block">Fog Security</span>
+                      <span id="hudSecurityDetail" class="text-[10px] sc-text-muted truncate block">0 Quarantined</span>
+                    </div>
+                  </div>
+                  <span id="hudSecurityBlocked" class="text-xs font-semibold sc-tabular text-emerald-400 shrink-0">SAFE</span>
+                </div>
+
+                <div id="hudTransitCard" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="bus" class="w-4 h-4 text-purple-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <span class="text-[10px] font-semibold uppercase text-purple-400 block">City Buses</span>
+                      <span id="hudTransitDetail" class="text-[10px] sc-text-muted truncate block">3 Anand Bus Routes</span>
+                    </div>
+                  </div>
+                  <span id="hudTransitCount" class="text-xs font-semibold sc-tabular text-purple-400 shrink-0">3 Buses</span>
+                </div>
+
+                <div id="hudHealthcareCard" class="p-2 rounded-md sc-subpanel cursor-pointer flex items-center justify-between gap-2">
+                  <div class="flex items-center gap-2 min-w-0">
+                    <i data-lucide="heart-pulse" class="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true"></i>
+                    <div class="min-w-0">
+                      <span class="text-[10px] font-semibold uppercase text-rose-400 block">Hospitals &amp; SOS</span>
+                      <span id="hudHealthcareDetail" class="text-[10px] sc-text-muted truncate block">Scanning nearby...</span>
+                    </div>
+                  </div>
+                  <span id="hudHealthcareDist" class="text-xs font-semibold sc-tabular text-rose-400 shrink-0">108</span>
+                </div>
+
+                <div id="hudNoFiltersMsg" class="hidden p-3 text-center rounded-md sc-subpanel text-xs sc-text-muted">
+                  <i data-lucide="filter" class="w-4 h-4 mx-auto mb-1" aria-hidden="true"></i>
+                  <span>No layers selected. Check layers above to show overlays.</span>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                id="hudGoToTopDashboardBtn"
+                class="sc-btn sc-btn--primary w-full min-h-[38px] text-xs justify-between"
+              >
+                <span class="flex items-center gap-1.5">
+                  <i data-lucide="layout-dashboard" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                  <span>Open Full Telemetry Overview</span>
+                </span>
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5" aria-hidden="true"></i>
+              </button>
+            </div>
+          </div>
+
+          <!-- MapLibre GL Target Container -->
+          <div id="urbanMapCanvas" class="w-full h-full"></div>
+        </div>
+
+        <!-- Map Footer Metadata Bar -->
+        <div class="text-xs sc-text-muted flex flex-wrap items-center justify-between gap-2">
+          <div class="flex items-center gap-2 flex-wrap">
+            <span>Engine: <b class="sc-text">MapLibre GL</b></span>
+            <span>&bull;</span>
+            <span>Tiles: <b class="sc-text">OpenStreetMap</b></span>
+            <span>&bull;</span>
+            <span class="text-[11px]" style="color: var(--sc-sim);">Dashed controls inject simulated demo data</span>
+          </div>
+          <div class="flex items-center gap-2 sc-tabular">
+            <span class="sc-dot sc-dot--neutral" aria-hidden="true"></span>
+            <span id="mapCenterCoordText">Center: Live Coordinates</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="sc-footer mt-auto px-4 sm:px-6 lg:px-8 py-4 text-xs">
+    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
+      <div id="footerLocationName">Smart City Command Center • Live Urban Telemetry</div>
+      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
+        <a href="/" class="hover:underline">Overview</a>
+        <a href="/map" class="hover:underline">Map</a>
+        <a href="/mobility" class="hover:underline">Mobility</a>
+        <a href="/services" class="hover:underline">Parking &amp; SOS</a>
+        <a href="/analytics" class="hover:underline">Analytics</a>
+        <a href="/security" class="hover:underline">Security</a>
+        <a href="/sensors" class="hover:underline">IoT Sensors</a>
+        <span class="font-medium sc-tabular">Manual Refresh Only</span>
+      </div>
+    </div>
+  </footer>
+
+  <script src="js/nav.js"></script>
+  <script type="module" src="js/weather-dashboard.js"></script>
+
+</body>
+</html>

@@ -441,13 +441,23 @@ app.get('/api/location/weather', async (req, res) => {
 
 
 
-// Dedicated Sensor Monitoring Dashboard route
-app.get('/sensor-dashboard', (req, res) => {
+// Multi-page clean UI routes (no-cache)
+const sendNoCachePage = (fileName) => (req, res) => {
   res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
   res.setHeader('Pragma', 'no-cache');
   res.setHeader('Expires', '0');
-  res.sendFile(path.join(__dirname, 'public', 'sensor-dashboard.html'));
-});
+  res.sendFile(path.join(__dirname, 'public', fileName));
+};
+
+app.get('/map', sendNoCachePage('map.html'));
+app.get('/mobility', sendNoCachePage('mobility.html'));
+app.get('/services', sendNoCachePage('services.html'));
+app.get('/analytics', sendNoCachePage('analytics.html'));
+app.get('/security', sendNoCachePage('security.html'));
+app.get('/sensors', sendNoCachePage('sensor-dashboard.html'));
+
+// Dedicated Sensor Monitoring Dashboard route
+app.get('/sensor-dashboard', sendNoCachePage('sensor-dashboard.html'));
 
 // Dedicated Sensor Telemetry API endpoint
 app.get('/api/sensors', async (req, res) => {

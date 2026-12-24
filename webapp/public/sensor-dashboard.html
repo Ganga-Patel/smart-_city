@@ -51,24 +51,7 @@
       box-shadow: 0 12px 28px -8px rgba(14, 165, 233, 0.15);
     }
 
-    /* Light Theme Support */
-    html.light-theme {
-      filter: invert(1) hue-rotate(180deg) contrast(1.15) saturate(1.1);
-      background-color: #f8fafc;
-    }
-    html.light-theme img,
-    html.light-theme canvas {
-      filter: invert(1) hue-rotate(180deg) contrast(0.85);
-    }
-    html.light-theme .brand-logo-img {
-      filter: invert(1) hue-rotate(180deg);
-      background-color: rgba(14, 165, 233, 0.05);
-      border-color: rgba(56, 189, 248, 0.3);
-    }
-    html.light-theme .text-slate-400,
-    html.light-theme .text-slate-500 {
-      color: #e2e8f0 !important;
-    }
+    /* Light & Dark Theme handled centrally via css/style.css */
 
     /* Subtle custom scrollbars */
     ::-webkit-scrollbar {
@@ -112,62 +95,12 @@
   <script src="https://unpkg.com/lucide@latest"></script>
   <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/style.css">
 </head>
-<body class="bg-dark-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+<body data-page="sensors" class="bg-dark-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
 
-  <!-- ================= TOP HEADER ================= -->
-  <header class="sticky top-0 z-40 border-b border-slate-800/80 bg-dark-900/85 backdrop-blur-xl px-4 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-4">
-    <!-- Left: Brand Emblem & Station Identity -->
-    <div class="flex items-center gap-3">
-      <div class="brand-logo-img shrink-0"></div>
-      <div>
-        <div class="flex items-center gap-2">
-          <h1 class="text-base font-extrabold tracking-tight text-white">Smart City Sensor Dashboard</h1>
-          <span class="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full text-[10px] font-semibold bg-sky-500/10 text-sky-400 border border-sky-500/20">
-            <span class="h-1.5 w-1.5 rounded-full bg-sky-400 animate-pulse"></span>
-            <span>Sector 4 Node</span>
-          </span>
-        </div>
-        <p class="text-xs text-slate-400 font-medium">Real-Time Environmental Telemetry &bull; Minimal Command Center</p>
-      </div>
-    </div>
-
-    <!-- Right: Status, Clock, Navigation & Controls -->
-    <div class="flex items-center gap-2.5 sm:gap-3">
-      <!-- Live Protocol Status Pill -->
-      <div id="connectionBadge" class="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-semibold shadow-sm">
-        <span class="relative flex h-2 w-2">
-          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
-          <span class="relative inline-flex rounded-full h-2 w-2 bg-emerald-500"></span>
-        </span>
-        <span id="connectionStatusText">Live Connected</span>
-      </div>
-
-      <!-- Last Updated Clock -->
-      <div class="hidden sm:flex items-center gap-1.5 text-xs text-slate-400 font-mono">
-        <i data-lucide="clock" class="w-3.5 h-3.5 text-slate-500"></i>
-        <span>Updated: <b id="lastUpdatedText" class="text-slate-200 font-bold">--:--:--</b></span>
-      </div>
-
-      <div class="h-5 w-px bg-slate-800 hidden sm:block"></div>
-
-      <!-- Return to City Dashboard -->
-      <a href="index.html" title="Switch to City Weather, Air Quality & Mobility Dashboard" class="flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold bg-dark-800/90 hover:bg-dark-700 text-slate-200 hover:text-white border border-slate-700/80 transition shadow-sm">
-        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-sky-400"></i>
-        <span>City Dashboard</span>
-      </a>
-
-      <!-- Theme Switcher -->
-      <button id="themeToggleBtn" title="Toggle Light / Dark Mode" class="p-2 rounded-xl bg-dark-800/90 border border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-600 transition shadow-sm">
-        <i id="themeIcon" data-lucide="sun" class="w-4 h-4"></i>
-      </button>
-
-      <!-- Manual Refresh Trigger -->
-      <button id="manualRefreshBtn" title="Sync Latest Snapshot" class="p-2 rounded-xl bg-dark-800/90 border border-slate-700/80 text-slate-300 hover:text-white hover:border-slate-600 transition shadow-sm">
-        <i id="refreshIcon" data-lucide="rotate-cw" class="w-4 h-4"></i>
-      </button>
-    </div>
-  </header>
+  <!-- Shared Multi-Page Header & Navigation -->
+  <div id="appHeader"></div>
 
   <!-- ================= MAIN CONTENT ================= -->
   <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
@@ -570,7 +503,8 @@
     </div>
   </footer>
 
-  <!-- Controller Script -->
+  <!-- Shared Nav + Controller Script -->
+  <script src="js/nav.js"></script>
   <script type="module" src="js/sensor-dashboard.js"></script>
 </body>
 </html>

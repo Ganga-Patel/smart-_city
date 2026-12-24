@@ -446,7 +446,10 @@ export class SmartCityMapLayers {
    */
   scrollToUpperSection(targetId, highlightRingClass = 'ring-sky-400') {
     const el = document.getElementById(targetId) || document.getElementById('upperThreeBoxesGrid');
-    if (!el) return;
+    if (!el) {
+      window.location.href = targetId ? `/#${targetId}` : '/';
+      return;
+    }
 
     el.scrollIntoView({ behavior: 'smooth', block: 'start' });
 

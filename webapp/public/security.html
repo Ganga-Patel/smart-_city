@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title id="pageTitle">Fog AI Security & Nodes — Smart City Platform</title>
+  <link rel="icon" type="image/png" href="/logo/logo-dark-hd.png">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    .brand-logo-img {
+      background-image: url('/logo/logo-dark-square.png');
+      background-size: contain;
+      background-repeat: no-repeat;
+      background-position: center;
+      width: 48px;
+      height: 48px;
+      border-radius: 12px;
+      background-color: rgba(14, 165, 233, 0.1);
+      border: 1px solid rgba(56, 189, 248, 0.2);
+    }
+    html.light-theme .brand-logo-img {
+      background-color: rgba(14, 165, 233, 0.05);
+      border-color: rgba(56, 189, 248, 0.3);
+    }
+  </style>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' },
+            dark: { 950: '#030712', 900: '#0f172a', 850: '#131e36', 800: '#1e293b', 700: '#334155' }
+          }
+        }
+      }
+    }
+  </script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body data-page="security" class="bg-dark-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+
+  <div id="appHeader"></div>
+
+  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+    <section id="fogSecuritySection" class="glass-panel rounded-2xl p-6 space-y-5 border border-rose-500/20">
+      <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-slate-800/80 pb-4">
+        <div>
+          <h2 class="text-lg font-bold text-white flex items-center gap-2">
+            <i data-lucide="shield-alert" class="w-5 h-5 text-rose-400"></i>
+            AI Security &amp; Node Trust Monitor
+            <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[10px] font-bold whitespace-nowrap shrink-0 bg-rose-500/15 text-rose-300 border border-rose-500/30">
+              <span class="w-1.5 h-1.5 rounded-full bg-rose-400 animate-pulse"></span>
+              <span id="securityStreamStatusText">ACO GUARD</span>
+            </span>
+          </h2>
+          <p class="text-xs text-slate-400 mt-0.5">
+            Inspects live edge telemetry and quarantines spoofed, flooding, teleported, or stuck nodes before cloud sync.
+          </p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <button type="button" data-attack-preset="sensor_spoof" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 hover:text-white transition cursor-pointer">
+            Spoof Spike
+          </button>
+          <button type="button" data-attack-preset="packet_flood" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-amber-500/15 text-amber-300 border border-amber-500/30 hover:bg-amber-500/25 hover:text-white transition cursor-pointer">
+            Flood DoS
+          </button>
+          <button type="button" data-attack-preset="gps_teleport" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-purple-500/15 text-purple-300 border border-purple-500/30 hover:bg-purple-500/25 hover:text-white transition cursor-pointer">
+            GPS Teleport
+          </button>
+          <button type="button" data-attack-preset="stuck_fault" class="sec-attack-btn px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-sky-500/15 text-sky-300 border border-sky-500/30 hover:bg-sky-500/25 hover:text-white transition cursor-pointer">
+            Stuck Sensor
+          </button>
+          <button id="securityAcoTrainBtn" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emerald-600/25 text-emerald-300 border border-emerald-500/40 hover:bg-emerald-600/40 hover:text-white transition flex items-center gap-1.5 cursor-pointer">
+            <i id="securityAcoIcon" data-lucide="cpu" class="w-3.5 h-3.5"></i> Run ACO Re-Train
+          </button>
+        </div>
+      </div>
+
+      <!-- KPI Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-slate-800">
+          <div class="text-[10px] uppercase font-bold text-slate-400">Trusted / Monitored</div>
+          <div id="secKpiMonitored" class="text-lg font-bold font-mono text-emerald-300 mt-0.5">0 / 0</div>
+          <div class="text-[10px] text-slate-500 font-mono">Live Fog Node Registry</div>
+        </div>
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-rose-500/25">
+          <div class="text-[10px] uppercase font-bold text-rose-400">Quarantined Nodes</div>
+          <div id="secKpiQuarantined" class="text-lg font-bold font-mono text-rose-300 mt-0.5">0</div>
+          <div id="secKpiSuspect" class="text-[10px] text-slate-400 font-mono">Suspect: 0</div>
+        </div>
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-amber-500/25">
+          <div class="text-[10px] uppercase font-bold text-amber-400">Cloud Packets Blocked</div>
+          <div id="secKpiBlocked" class="text-lg font-bold font-mono text-white mt-0.5">0</div>
+          <div class="text-[10px] text-slate-400 font-mono">Containment at Fog Gate</div>
+        </div>
+        <div class="p-3 rounded-xl bg-dark-950/60 border border-sky-500/25">
+          <div class="text-[10px] uppercase font-bold text-sky-400">ACO + KMeans F1 / FPR</div>
+          <div id="secKpiAcoF1" class="text-lg font-bold font-mono text-sky-300 mt-0.5">--%</div>
+          <div id="secKpiFprGain" class="text-[10px] text-emerald-400 font-mono">FPR Reduction: --%</div>
+        </div>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        <!-- Left 7 cols: Node Trust Ledger & Recent Incidents -->
+        <div class="lg:col-span-7 space-y-4">
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Live Node Trust Ledger</h3>
+              <span class="text-[11px] font-mono text-slate-400">Quarantine Threshold: Trust &lt; 40</span>
+            </div>
+            <div class="overflow-x-auto">
+              <table class="w-full text-left text-xs">
+                <thead class="text-[10px] uppercase text-slate-400 border-b border-slate-800">
+                  <tr>
+                    <th class="py-2 pr-2">Node</th>
+                    <th class="py-2 pr-2">Trust Score</th>
+                    <th class="py-2 pr-2">State</th>
+                    <th class="py-2 pr-2">Attack / Blocked</th>
+                    <th class="py-2 text-right">Control</th>
+                  </tr>
+                </thead>
+                <tbody id="secTrustTableBody" class="divide-y divide-slate-800/60 font-mono text-[11px]">
+                  <tr>
+                    <td colspan="5" class="py-4 text-center text-slate-500">
+                      No nodes evaluated yet — click <b>Simulate ESP+GPS</b> or an attack button above.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-xs font-bold uppercase tracking-wider text-slate-300">Recent Fog Security Incidents</h3>
+              <span id="secIncidentsCount" class="text-[11px] font-mono text-slate-400">0 Events</span>
+            </div>
+            <div id="secIncidentsFeed" class="space-y-1.5 max-h-44 overflow-y-auto text-[11px] font-mono text-slate-400">
+              <div class="text-slate-500">Clean telemetry — zero malicious incidents recorded.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Right 5 cols: ACO Feature Weights & Detection Benchmark Charts -->
+        <div class="lg:col-span-5 space-y-4">
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-emerald-400">ACO Feature Importance (Pheromones)</span>
+              <span id="secSelectedFeatCount" class="text-[10px] font-mono text-slate-400">Top 5 Selected</span>
+            </div>
+            <div class="relative w-full h-44">
+              <canvas id="secAcoWeightsChartCanvas"></canvas>
+            </div>
+          </div>
+
+          <div class="p-4 rounded-xl bg-dark-950/50 border border-slate-800/80 space-y-2.5">
+            <div class="flex items-center justify-between">
+              <span class="text-xs font-bold uppercase tracking-wider text-sky-400">ACO+KMeans vs. Raw Thresholds</span>
+              <span id="secEvalLatencyBadge" class="text-[10px] font-mono text-emerald-300">Eval: -- ms</span>
+            </div>
+            <div class="relative w-full h-44">
+              <canvas id="secMetricsCompareChartCanvas"></canvas>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ================= FOOTER ================= -->
+  <footer class="mt-auto border-t border-slate-800/80 bg-dark-900/50 px-6 py-4 text-xs text-slate-500 flex flex-wrap items-center justify-between gap-3">
+    <div>
+      <span id="footerLocationName">Smart City Command Center • Live Urban Telemetry</span>
+    </div>
+    <div class="flex flex-wrap items-center gap-3 sm:gap-4">
+      <a href="/" class="hover:text-sky-400 transition">Overview</a>
+      <a href="/map" class="hover:text-sky-400 transition">Map</a>
+      <a href="/mobility" class="hover:text-sky-400 transition">Mobility</a>
+      <a href="/services" class="hover:text-sky-400 transition">Parking &amp; SOS</a>
+      <a href="/analytics" class="hover:text-sky-400 transition">Analytics</a>
+      <a href="/security" class="hover:text-sky-400 transition">Security</a>
+      <a href="/sensors" class="hover:text-sky-400 transition">IoT Sensors</a>
+      <span class="text-slate-400 font-mono">Manual Refresh</span>
+    </div>
+  </footer>
+
+  <style>
+    #hudCollapsibleBody::-webkit-scrollbar { width: 4px; }
+    #hudCollapsibleBody::-webkit-scrollbar-track { background: transparent; }
+    #hudCollapsibleBody::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.3); border-radius: 4px; }
+    #hudCollapsibleBody::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.5); }
+  </style>
+
+  <script src="js/nav.js"></script>
+  <script type="module" src="js/weather-dashboard.js"></script>
+
+</body>
+</html>

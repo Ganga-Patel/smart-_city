@@ -70,13 +70,13 @@ class WeatherAirDashboard {
     this.bindUnitToggle();
     this.bindRefreshBtn();
     this.bindNearestLocationBtn();
-    this.initPollutantChart();
-    this.initForecastModule();
-    this.initMap();
-    this.initParkingModule();
-    this.initFogSecurityModule();
-    this.initTransitTrackingModule();
-    this.initHealthcareModule();
+    if (document.getElementById('pollutantChartCanvas')) this.initPollutantChart();
+    if (document.getElementById('predictiveForecastSection')) this.initForecastModule();
+    if (document.getElementById('urbanMapCanvas')) this.initMap();
+    if (document.getElementById('smartParkingSection')) this.initParkingModule();
+    if (document.getElementById('fogSecuritySection')) this.initFogSecurityModule();
+    if (document.getElementById('transitTrackingSection')) this.initTransitTrackingModule();
+    if (document.getElementById('healthcareEmergencySection')) this.initHealthcareModule();
 
     // Check for saved location or automatically detect nearest location
     const saved = this.loadSavedLocation();
@@ -447,10 +447,11 @@ class WeatherAirDashboard {
   }
 
   startPolling() {
-    if (this.timerId) clearInterval(this.timerId);
-    this.timerId = setInterval(() => {
-      this.fetchData(false);
-    }, this.pollIntervalMs);
+    // Auto-polling every 10s disabled per user preference; use manual refresh or location search.
+    if (this.timerId) {
+      clearInterval(this.timerId);
+      this.timerId = null;
+    }
   }
 
   async fetchData(isManual = false) {

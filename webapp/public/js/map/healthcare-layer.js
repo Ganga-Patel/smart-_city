@@ -88,19 +88,19 @@ export class SmartCityHealthcareLayer {
   buildPopupHtml(item) {
     const st = this.getFacilityStyle(item);
     return `
-      <div style="min-width:230px;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:10px;border:1px solid ${st.color}88;">
-        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-          <span style="font-weight:700;font-size:12px;color:#fff;">${st.icon} ${escapeHtml(item.name)}</span>
+      <div class="sc-popup-card" style="border-color:${st.color}88;">
+        <div class="sc-popup-header">
+          <span class="sc-popup-title">${st.icon} ${escapeHtml(item.name)}</span>
           <span style="font-size:9px;font-weight:700;padding:2px 6px;border-radius:999px;background:${st.color}22;color:${st.color};border:1px solid ${st.color}66;white-space:nowrap;">${st.label}</span>
         </div>
-        <div style="font-size:10px;color:#94a3b8;margin-bottom:6px;">${escapeHtml(item.address || '')}</div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:10px;font-family:monospace;margin-bottom:6px;">
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Dist: <b>${item.distanceKm} km</b></div>
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Drive ETA: <b style="color:#34d399;">~${item.ambulanceEtaMin} min</b></div>
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Ph: <b>${escapeHtml(item.phone || '108')}</b></div>
-          <div style="background:#020617;padding:4px 6px;border-radius:5px;">Hrs: <b>${escapeHtml(item.openingHours || '24/7')}</b></div>
+        <div class="sc-popup-sub">${escapeHtml(item.address || '')}</div>
+        <div class="sc-popup-grid">
+          <div class="sc-popup-tile">Dist: <b>${item.distanceKm} km</b></div>
+          <div class="sc-popup-tile">Drive ETA: <b style="color:#10b981;">~${item.ambulanceEtaMin} min</b></div>
+          <div class="sc-popup-tile">Ph: <b>${escapeHtml(item.phone || '108')}</b></div>
+          <div class="sc-popup-tile">Hrs: <b>${escapeHtml(item.openingHours || '24/7')}</b></div>
         </div>
-        <div style="font-size:9px;color:#64748b;font-family:monospace;">Source: ${escapeHtml(item.source || 'overpass-live')}</div>
+        <div class="sc-popup-meta"><span>Source: ${escapeHtml(item.source || 'overpass-live')}</span></div>
       </div>
     `;
   }
@@ -174,7 +174,7 @@ export class SmartCityHealthcareLayer {
         el.style.fontSize = '12px';
         el.style.boxShadow = `0 0 10px ${st.color}77`;
         el.style.cursor = 'pointer';
-        el.style.zIndex = '34';
+        el.style.zIndex = '6';
         el.textContent = st.icon;
 
         const popup = new window.maplibregl.Popup({ offset: 14, closeButton: true }).setHTML(this.buildPopupHtml(item));

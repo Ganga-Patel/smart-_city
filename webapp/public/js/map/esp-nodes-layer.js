@@ -122,26 +122,26 @@ export class SmartCityEspNodesLayer {
       : '';
 
     return `
-      <div style="min-width:230px;font-family:Inter,system-ui,sans-serif;background:#0f172a;color:#e2e8f0;padding:10px;border-radius:10px;border:1px solid ${secState === 'QUARANTINED' ? '#dc2626' : '#334155'};">
-        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-          <span style="font-weight:700;font-size:12px;color:#fff;">📡 ${escapeHtml(node.nodeId)}</span>
+      <div class="sc-popup-card" style="border-color:${secState === 'QUARANTINED' ? '#dc2626' : ''};">
+        <div class="sc-popup-header" style="margin-bottom:6px;">
+          <span class="sc-popup-title">📡 ${escapeHtml(node.nodeId)}</span>
           <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:${vis.color}22;color:${vis.color};border:1px solid ${vis.color}55;">${vis.badge}</span>
         </div>
-        <div style="font-size:10px;color:#cbd5e1;display:flex;justify-content:space-between;margin-bottom:5px;font-family:monospace;">
+        <div class="sc-popup-sub" style="display:flex;justify-content:space-between;margin-bottom:5px;font-family:monospace;">
           <span>Trust: <b style="color:${secColor}">${trustScore}/100</b></span>
           <span style="color:${secColor}">${escapeHtml(secState)}</span>
         </div>
         ${attackNote}
-        <div style="font-size:10px;color:#94a3b8;font-family:monospace;margin-bottom:6px;">
+        <div class="sc-popup-sub" style="font-family:monospace;">
           GPS: ${latText}, ${lonText} • Sats: ${loc.satellites ?? 0} ${loc.gpsFix ? '✓' : '(No Fix)'}
         </div>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;font-size:11px;margin-bottom:6px;">
-          <div style="background:#020617;padding:4px 6px;border-radius:6px;">🌡 ${tempText}</div>
-          <div style="background:#020617;padding:4px 6px;border-radius:6px;">💧 ${humText}</div>
-          <div style="background:#020617;padding:4px 6px;border-radius:6px;">🌧 ${rainText}</div>
-          <div style="background:#020617;padding:4px 6px;border-radius:6px;color:${s.gasAlert ? '#fda4af' : '#a7f3d0'};">🔥 ${gasText}</div>
+        <div class="sc-popup-grid" style="font-size:11px;">
+          <div class="sc-popup-tile">🌡 ${tempText}</div>
+          <div class="sc-popup-tile">💧 ${humText}</div>
+          <div class="sc-popup-tile">🌧 ${rainText}</div>
+          <div class="sc-popup-tile" style="color:${s.gasAlert ? '#e11d48' : '#059669'};">🔥 ${gasText}</div>
         </div>
-        <div style="font-size:10px;color:#64748b;display:flex;justify-content:space-between;">
+        <div class="sc-popup-meta">
           <span>Speed: ${loc.speedKmh ?? 0} km/h</span>
           <span>Fog Queue: ${fogQueueDepth ?? 0}</span>
         </div>
@@ -190,7 +190,7 @@ export class SmartCityEspNodesLayer {
         el.style.flexDirection = 'column';
         el.style.alignItems = 'center';
         el.style.cursor = 'pointer';
-        el.style.zIndex = '35';
+        el.style.zIndex = '9';
         el.innerHTML = `
           <div class="esp-dot" style="width:15px;height:15px;border-radius:9999px;background:${vis.color};border:2px solid #ffffff;box-shadow:${vis.glow};"></div>
           <span class="esp-tag" style="margin-top:2px;padding:1px 5px;border-radius:4px;background:rgba(2,6,23,0.88);color:#e2e8f0;font-size:9px;font-family:monospace;font-weight:700;border:1px solid ${vis.color}88;white-space:nowrap;">${escapeHtml(node.nodeId)}</span>
