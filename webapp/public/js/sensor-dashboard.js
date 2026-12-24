@@ -95,6 +95,7 @@ class MinimalSensorDashboardApp {
       }
       localStorage.setItem('smartcity_theme', light ? 'light' : 'dark');
       localStorage.setItem('theme', light ? 'light' : 'dark');
+      this.applyChartTheme(light);
       if (window.lucide) window.lucide.createIcons();
     };
 
@@ -107,6 +108,31 @@ class MinimalSensorDashboardApp {
         applyTheme(isLight);
       });
     }
+  }
+
+  applyChartTheme(isLight) {
+    if (!this.chart) return;
+    const gridColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)';
+    const tickColor = isLight ? '#475569' : '#94a3b8';
+    const tooltipBg = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(15, 23, 42, 0.96)';
+    const tooltipTitle = isLight ? '#0f172a' : '#f1f5f9';
+    const tooltipBody = isLight ? '#334155' : '#cbd5e1';
+    const tooltipBorder = isLight ? '#cbd5e1' : 'rgba(148, 163, 184, 0.25)';
+
+    if (this.chart.options.scales?.x) {
+      this.chart.options.scales.x.grid.color = gridColor;
+      this.chart.options.scales.x.ticks.color = tickColor;
+    }
+    if (this.chart.options.scales?.yLeft) {
+      this.chart.options.scales.yLeft.grid.color = gridColor;
+    }
+    if (this.chart.options.plugins?.tooltip) {
+      this.chart.options.plugins.tooltip.backgroundColor = tooltipBg;
+      this.chart.options.plugins.tooltip.titleColor = tooltipTitle;
+      this.chart.options.plugins.tooltip.bodyColor = tooltipBody;
+      this.chart.options.plugins.tooltip.borderColor = tooltipBorder;
+    }
+    this.chart.update('none');
   }
 
   updateThemeIcon(isLight) {
@@ -603,6 +629,7 @@ class MinimalSensorDashboardApp {
       }
     });
 
+    this.applyChartTheme(document.documentElement.classList.contains('light-theme'));
     this.update12hChart();
   }
 

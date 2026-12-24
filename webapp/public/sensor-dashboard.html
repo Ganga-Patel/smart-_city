@@ -3,507 +3,376 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Sensor Dashboard • Smart City Telemetry</title>
-
-  <!-- Favicon -->
+  <title>IoT Sensor Dashboard • Smart City Telemetry</title>
   <link rel="icon" type="image/png" href="/logo/logo-dark-hd.png">
-
-  <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap');
-
-    body {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-    }
-    .font-mono {
-      font-family: 'JetBrains Mono', monospace;
-    }
-
     .brand-logo-img {
       background-image: url('/logo/logo-dark-square.png');
       background-size: contain;
       background-repeat: no-repeat;
       background-position: center;
-      width: 40px;
-      height: 40px;
-      border-radius: 10px;
-      background-color: rgba(14, 165, 233, 0.1);
-      border: 1px solid rgba(56, 189, 248, 0.25);
-    }
-
-    /* Minimal Glassmorphism Cards */
-    .glass-card {
-      background: rgba(15, 23, 42, 0.75);
-      backdrop-filter: blur(16px);
-      -webkit-backdrop-filter: blur(16px);
-      border: 1px solid rgba(255, 255, 255, 0.08);
-      box-shadow: 0 4px 20px -2px rgba(0, 0, 0, 0.35);
-    }
-
-    .glass-card-interactive {
-      transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    .glass-card-interactive:hover {
-      background: rgba(15, 23, 42, 0.9);
-      border-color: rgba(56, 189, 248, 0.3);
-      transform: translateY(-2px);
-      box-shadow: 0 12px 28px -8px rgba(14, 165, 233, 0.15);
-    }
-
-    /* Light & Dark Theme handled centrally via css/style.css */
-
-    /* Subtle custom scrollbars */
-    ::-webkit-scrollbar {
-      width: 5px;
-      height: 5px;
-    }
-    ::-webkit-scrollbar-track {
-      background: rgba(15, 23, 42, 0.6);
-    }
-    ::-webkit-scrollbar-thumb {
-      background: rgba(51, 65, 85, 0.8);
-      border-radius: 4px;
+      width: 36px;
+      height: 36px;
+      border-radius: 8px;
+      background-color: #0f172a;
+      border: 1px solid #334155;
     }
   </style>
-
   <script>
     tailwind.config = {
       darkMode: 'class',
       theme: {
         extend: {
           colors: {
-            brand: {
-              400: '#38bdf8',
-              500: '#0ea5e9',
-              600: '#0284c7',
-            },
-            dark: {
-              950: '#030712',
-              900: '#0f172a',
-              850: '#131e36',
-              800: '#1e293b',
-              700: '#334155'
-            }
+            brand: { 400: '#38bdf8', 500: '#0ea5e9', 600: '#0284c7' },
+            dark: { 950: '#0b1120', 900: '#111827', 850: '#162032', 800: '#1e293b', 700: '#334155' }
           }
         }
       }
     }
   </script>
-
-  <!-- Lucide Icons -->
   <script src="https://unpkg.com/lucide@latest"></script>
-  <!-- Chart.js -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
   <link rel="stylesheet" href="css/style.css">
 </head>
-<body data-page="sensors" class="bg-dark-950 text-slate-100 min-h-screen flex flex-col antialiased selection:bg-sky-500/30 selection:text-sky-200">
+<body data-page="sensors" class="min-h-screen flex flex-col antialiased">
 
-  <!-- Shared Multi-Page Header & Navigation -->
   <div id="appHeader"></div>
 
-  <!-- ================= MAIN CONTENT ================= -->
-  <main class="flex-1 max-w-7xl w-full mx-auto p-4 sm:p-6 lg:p-8 space-y-6">
+  <main id="mainContent" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
 
-    <!-- ================= SECTION 1: THE 4 MAIN SENSOR READINGS ================= -->
-    <section>
-      <div class="flex items-center justify-between mb-3 px-1">
+    <!-- ================= 1. FOUR LARGE SENSOR READINGS & SAFETY STATUS ================= -->
+    <section aria-label="Live hardware sensor readings" class="space-y-3">
+      <div class="flex flex-wrap items-center justify-between gap-2">
         <div class="flex items-center gap-2">
-          <i data-lucide="activity" class="w-4 h-4 text-sky-400"></i>
-          <h2 class="text-xs font-bold text-slate-300 uppercase tracking-wider">Live Environmental Sensors</h2>
+          <i data-lucide="activity" class="w-4 h-4 text-sky-400" aria-hidden="true"></i>
+          <h2 class="sc-section-label">Live Environmental Sensors (Sector 4 Node)</h2>
         </div>
         <div class="flex items-center gap-2">
-          <span class="text-[10px] font-mono text-slate-500">Active Probes: 4</span>
-          <button id="tempUnitToggleBtn" title="Toggle Temperature Unit" class="text-[11px] font-mono text-sky-300 hover:text-white bg-dark-800/90 px-2.5 py-0.5 rounded-lg border border-slate-700/80 transition">
+          <span class="sc-chip sc-chip--neutral sc-tabular">Active Probes: 4</span>
+          <button id="tempUnitToggleBtn" type="button" title="Toggle temperature unit" class="sc-btn min-h-[36px] py-1 px-2.5 text-xs">
             °C / °F
           </button>
         </div>
       </div>
 
-      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        
-        <!-- CARD 1: TEMPERATURE -->
-        <div class="glass-card glass-card-interactive p-5 rounded-2xl flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-24 h-24 bg-rose-500/10 rounded-full blur-2xl pointer-events-none"></div>
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-stretch">
 
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2">
-                <div class="p-2 rounded-xl bg-rose-500/15 text-rose-400 border border-rose-500/20">
-                  <i data-lucide="thermometer" class="w-4 h-4"></i>
-                </div>
-                <div>
-                  <div class="text-xs font-bold text-white tracking-tight">Temperature</div>
-                  <div class="text-[10px] text-slate-400 font-mono">Ambient Thermal Sensor</div>
+        <!-- 1. TEMPERATURE -->
+        <div class="sc-panel p-5 flex flex-col justify-between gap-4 h-full">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="thermometer" class="w-4 h-4 text-rose-400 shrink-0" aria-hidden="true"></i>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold sc-text">Temperature</div>
+                  <div class="text-[11px] sc-text-muted">DHT22 Ambient</div>
                 </div>
               </div>
-              <span id="tempStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-                Optimal
+              <span id="tempStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
+                Pending
               </span>
             </div>
 
-            <!-- Value Display -->
-            <div class="flex items-baseline gap-1.5 my-3">
-              <span id="tempValue" class="text-4xl font-extrabold tracking-tight text-white font-mono">--</span>
-              <span id="tempUnit" class="text-lg font-bold text-slate-400 font-mono">°C</span>
+            <div class="flex items-baseline gap-1.5">
+              <span id="tempValue" class="sc-kpi-value">--</span>
+              <span id="tempUnit" class="sc-kpi-unit">°C</span>
             </div>
 
-            <!-- Range Bar -->
-            <div class="space-y-1 my-2">
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono">
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px] sc-text-muted sc-tabular">
                 <span>0°C</span>
                 <span id="tempComfortRange">Comfort: 20–30°C</span>
                 <span>50°C</span>
               </div>
-              <div class="w-full bg-dark-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
-                <div id="tempRangeBar" class="bg-gradient-to-r from-sky-400 via-emerald-400 to-rose-500 h-full rounded-full transition-all duration-700" style="width: 52%"></div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="tempRangeBar" class="h-full rounded-full bg-rose-400 transition-all duration-500" style="width: 0%"></div>
               </div>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Status: <b id="tempSensorState" class="text-emerald-400">Operational</b></span>
-            <span>Live Sync</span>
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs sc-text-muted">
+            <span>State: <b id="tempSensorState" class="text-emerald-400">Operational</b></span>
+            <span>Analog</span>
           </div>
         </div>
 
-        <!-- CARD 2: HUMIDITY -->
-        <div class="glass-card glass-card-interactive p-5 rounded-2xl flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-24 h-24 bg-sky-500/10 rounded-full blur-2xl pointer-events-none"></div>
-
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2">
-                <div class="p-2 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/20">
-                  <i data-lucide="droplets" class="w-4 h-4"></i>
-                </div>
-                <div>
-                  <div class="text-xs font-bold text-white tracking-tight">Humidity</div>
-                  <div class="text-[10px] text-slate-400 font-mono">Relative Moisture Sensor</div>
+        <!-- 2. HUMIDITY -->
+        <div class="sc-panel p-5 flex flex-col justify-between gap-4 h-full">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <i data-lucide="droplets" class="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true"></i>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold sc-text">Humidity</div>
+                  <div class="text-[11px] sc-text-muted">DHT22 Relative</div>
                 </div>
               </div>
-              <span id="humidityStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20">
-                Comfortable
+              <span id="humidityStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-sky-500/10 text-sky-400 border border-sky-500/20 shrink-0">
+                Pending
               </span>
             </div>
 
-            <!-- Value Display -->
-            <div class="flex items-baseline gap-1.5 my-3">
-              <span id="humidityValue" class="text-4xl font-extrabold tracking-tight text-white font-mono">--</span>
-              <span class="text-lg font-bold text-slate-400 font-mono">%</span>
+            <div class="flex items-baseline gap-1.5">
+              <span id="humidityValue" class="sc-kpi-value">--</span>
+              <span class="sc-kpi-unit">%</span>
             </div>
 
-            <!-- Range Bar -->
-            <div class="space-y-1 my-2">
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono">
-                <span>0% (Dry)</span>
+            <div class="space-y-1.5">
+              <div class="flex justify-between text-[11px] sc-text-muted sc-tabular">
+                <span>0%</span>
                 <span>Target: 40–60%</span>
-                <span>100% (Sat.)</span>
+                <span>100%</span>
               </div>
-              <div class="w-full bg-dark-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
-                <div id="humidityRangeBar" class="bg-gradient-to-r from-sky-500 via-cyan-400 to-indigo-500 h-full rounded-full transition-all duration-700" style="width: 47%"></div>
+              <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                <div id="humidityRangeBar" class="h-full rounded-full bg-sky-400 transition-all duration-500" style="width: 0%"></div>
               </div>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Status: <b id="humiditySensorState" class="text-emerald-400">Operational</b></span>
-            <span>Live Sync</span>
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs sc-text-muted">
+            <span>State: <b id="humiditySensorState" class="text-emerald-400">Operational</b></span>
+            <span>Analog</span>
           </div>
         </div>
 
-        <!-- CARD 3: GAS & AIR SAFETY -->
-        <div class="glass-card glass-card-interactive p-5 rounded-2xl flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-24 h-24 bg-emerald-500/10 rounded-full blur-2xl pointer-events-none"></div>
-
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2">
-                <div id="gasIconBox" class="p-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/20">
-                  <i id="gasIcon" data-lucide="shield-check" class="w-4 h-4"></i>
+        <!-- 3. GAS & AIR SAFETY (Binary state emphasized clearly) -->
+        <div class="sc-panel p-5 flex flex-col justify-between gap-4 h-full">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div id="gasIconBox" class="p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shrink-0">
+                  <i id="gasIcon" data-lucide="shield-check" class="w-4 h-4" aria-hidden="true"></i>
                 </div>
-                <div>
-                  <div class="text-xs font-bold text-white tracking-tight">Gas &amp; Air Safety</div>
-                  <div class="text-[10px] text-slate-400 font-mono">Combustible &amp; Smoke Sensor</div>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold sc-text">Gas &amp; Air Safety</div>
+                  <div class="text-[11px] sc-text-muted">MQ-2 Digital Probe</div>
                 </div>
               </div>
-              <span id="gasStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span id="gasStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
                 Air Safe
               </span>
             </div>
 
-            <!-- Value Display -->
-            <div class="my-3">
-              <div id="gasValueTitle" class="text-2xl font-extrabold tracking-tight text-white font-mono">Clean Air</div>
-              <div id="gasValueDesc" class="text-xs text-slate-400 mt-0.5">Below threshold limits</div>
+            <div>
+              <div id="gasValueTitle" class="text-2xl font-bold tracking-tight sc-text leading-tight">Clean Air</div>
+              <div id="gasValueDesc" class="text-xs sc-text-muted mt-1">Below threshold limits</div>
             </div>
 
-            <!-- Range Bar -->
-            <div class="space-y-1 my-2">
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono">
-                <span>Safe</span>
-                <span>Normal Ambient</span>
-                <span>Hazard</span>
-              </div>
-              <div class="w-full bg-dark-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
-                <div id="gasRangeBar" class="bg-gradient-to-r from-emerald-500 to-amber-400 h-full rounded-full transition-all duration-700" style="width: 20%"></div>
-              </div>
+            <!-- Thin binary indicator track (keeps #gasRangeBar hook without fake % gradient) -->
+            <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
+              <div id="gasRangeBar" class="h-full rounded-full bg-emerald-400 transition-all duration-300" style="width: 15%"></div>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Status: <b id="gasSensorState" class="text-emerald-400">Operational</b></span>
-            <span>Air Nominal</span>
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs sc-text-muted">
+            <span>State: <b id="gasSensorState" class="text-emerald-400">Operational</b></span>
+            <span>Binary (DO)</span>
           </div>
         </div>
 
-        <!-- CARD 4: RAIN / PRECIPITATION -->
-        <div class="glass-card glass-card-interactive p-5 rounded-2xl flex flex-col justify-between relative overflow-hidden">
-          <div class="absolute -right-8 -top-8 w-24 h-24 bg-amber-500/10 rounded-full blur-2xl pointer-events-none"></div>
-
-          <div>
-            <div class="flex items-center justify-between mb-2">
-              <div class="flex items-center gap-2">
-                <div id="rainIconBox" class="p-2 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/20">
-                  <i id="rainIcon" data-lucide="sun" class="w-4 h-4"></i>
+        <!-- 4. RAIN / MOISTURE (Binary state emphasized clearly) -->
+        <div class="sc-panel p-5 flex flex-col justify-between gap-4 h-full">
+          <div class="space-y-3">
+            <div class="flex items-start justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <div id="rainIconBox" class="p-1.5 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/20 shrink-0">
+                  <i id="rainIcon" data-lucide="sun" class="w-4 h-4" aria-hidden="true"></i>
                 </div>
-                <div>
-                  <div class="text-xs font-bold text-white tracking-tight">Rain / Moisture</div>
-                  <div class="text-[10px] text-slate-400 font-mono">Surface Precipitation Sensor</div>
+                <div class="min-w-0">
+                  <div class="text-sm font-bold sc-text">Rain / Moisture</div>
+                  <div class="text-[11px] sc-text-muted">Surface Plate Probe</div>
                 </div>
               </div>
-              <span id="rainStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
+              <span id="rainStatusBadge" class="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 shrink-0">
                 Dry Surface
               </span>
             </div>
 
-            <!-- Value Display -->
-            <div class="my-3">
-              <div id="rainValueTitle" class="text-2xl font-extrabold tracking-tight text-white font-mono">Clear &amp; Dry</div>
-              <div id="rainValueDesc" class="text-xs text-slate-400 mt-0.5">Zero precipitation detected</div>
+            <div>
+              <div id="rainValueTitle" class="text-2xl font-bold tracking-tight sc-text leading-tight">Clear &amp; Dry</div>
+              <div id="rainValueDesc" class="text-xs sc-text-muted mt-1">Zero precipitation detected</div>
             </div>
 
-            <!-- Range Bar -->
-            <div class="space-y-1 my-2">
-              <div class="flex justify-between text-[10px] text-slate-500 font-mono">
-                <span>Dry Ground</span>
-                <span>Precipitation Detector</span>
-                <span>Active Rain</span>
-              </div>
-              <div class="w-full bg-dark-950 rounded-full h-1.5 overflow-hidden border border-slate-800">
-                <div id="rainRangeBar" class="bg-gradient-to-r from-emerald-500 to-cyan-500 h-full rounded-full transition-all duration-700" style="width: 10%"></div>
-              </div>
+            <!-- Thin binary indicator track (keeps #rainRangeBar hook without fake % gradient) -->
+            <div class="w-full h-1 rounded-full bg-slate-800 overflow-hidden" aria-hidden="true">
+              <div id="rainRangeBar" class="h-full rounded-full bg-sky-400 transition-all duration-300" style="width: 5%"></div>
             </div>
           </div>
 
-          <div class="pt-3 border-t border-slate-800/80 flex items-center justify-between text-[11px] text-slate-400 font-mono">
-            <span>Status: <b id="rainSensorState" class="text-emerald-400">Operational</b></span>
-            <span>Surface Dry</span>
+          <div class="pt-3 border-t border-slate-800 flex items-center justify-between text-xs sc-text-muted">
+            <span>State: <b id="rainSensorState" class="text-emerald-400">Operational</b></span>
+            <span>Binary (DO)</span>
           </div>
         </div>
 
       </div>
     </section>
 
-    <!-- ================= IMPORTANT ADDITIONAL READING: HEAT INDEX ================= -->
-    <section class="glass-card p-4 sm:p-5 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 border border-sky-500/20 bg-gradient-to-r from-dark-900/90 via-sky-950/20 to-dark-900/90">
-      <div class="flex items-center gap-3.5">
-        <div class="p-2.5 rounded-xl bg-sky-500/15 text-sky-400 border border-sky-500/25 shrink-0">
-          <i data-lucide="flame" class="w-5 h-5"></i>
-        </div>
-        <div>
-          <div class="flex items-center gap-2">
-            <h3 class="text-sm font-bold text-white tracking-tight">Heat Index (Apparent RealFeel)</h3>
+    <!-- ================= 2. HEAT INDEX STRIP ================= -->
+    <section aria-label="Apparent heat index" class="sc-panel p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+      <div class="flex items-start sm:items-center gap-3 min-w-0">
+        <i data-lucide="flame" class="w-5 h-5 text-sky-400 shrink-0 mt-0.5 sm:mt-0" aria-hidden="true"></i>
+        <div class="min-w-0">
+          <div class="flex flex-wrap items-center gap-2">
+            <h3 class="text-sm font-bold sc-text">Heat Index (Apparent RealFeel)</h3>
             <span id="heatStatusBadge" class="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              Comfortable
+              Pending
             </span>
           </div>
-          <p id="heatDesc" class="text-xs text-slate-400 mt-0.5">
-            Mathematical RealFeel derived from ambient temperature and relative humidity via Rothfusz regression.
+          <p id="heatDesc" class="text-xs sc-text-muted mt-0.5">
+            Derived from ambient temperature and relative humidity via Rothfusz regression.
           </p>
         </div>
       </div>
 
-      <div class="flex items-baseline sm:items-end justify-between sm:justify-start gap-4 shrink-0 sm:text-right">
-        <div>
-          <div class="text-[10px] uppercase font-bold text-slate-400 font-mono">Calculated RealFeel</div>
-          <div class="flex items-baseline gap-1">
-            <span id="heatIndexValue" class="text-3xl font-extrabold text-white font-mono">--</span>
-            <span id="heatIndexUnit" class="text-base font-bold text-slate-400 font-mono">°C</span>
-          </div>
+      <div class="flex items-baseline justify-between sm:justify-end gap-5 shrink-0">
+        <div class="flex items-baseline gap-1">
+          <span id="heatIndexValue" class="text-3xl font-bold sc-text sc-tabular">--</span>
+          <span id="heatIndexUnit" class="text-sm font-semibold sc-text-muted">°C</span>
         </div>
-        <div class="text-xs text-slate-400 font-mono">
-          <div>Variance: <b id="heatDeltaText" class="text-slate-200">-- vs Base</b></div>
-          <div class="text-[10px] text-slate-500">Human Tolerance: Safe</div>
+        <div class="text-xs sc-text-muted sc-tabular text-right">
+          <div>Variance: <b id="heatDeltaText" class="sc-text">-- vs Base</b></div>
         </div>
       </div>
     </section>
 
-    <!-- ================= SECTION 2: SIMPLE 12-HOUR ANALYSIS & TELEMETRY GRAPHS ================= -->
-    <section class="glass-card p-5 sm:p-6 rounded-2xl space-y-6">
-      
-      <!-- Section Header -->
-      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-4 border-b border-slate-800/80">
-        <div class="flex items-center gap-2.5">
-          <div class="p-2 rounded-xl bg-brand-500/10 text-brand-400 border border-brand-500/20">
-            <i data-lucide="calendar" class="w-5 h-5"></i>
-          </div>
-          <div>
-            <h3 class="text-sm font-bold text-white tracking-tight">12-Hour Telemetry Analysis</h3>
-            <p class="text-xs text-slate-400">Statistical minimum, maximum, average &amp; trends computed strictly from actual sensor readings</p>
+    <!-- ================= 3. 12-HOUR TELEMETRY TRENDS ================= -->
+    <section aria-label="12-hour telemetry analysis and charts" class="sc-panel p-5 sm:p-6 space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-800">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i data-lucide="line-chart" class="w-5 h-5 text-sky-400 shrink-0" aria-hidden="true"></i>
+          <div class="min-w-0">
+            <h3 class="text-base font-bold sc-text">12-Hour Telemetry Trends</h3>
+            <p class="text-xs sc-text-muted">Computed strictly from actual incoming hardware readings</p>
           </div>
         </div>
-
-        <div class="flex items-center gap-3 text-xs font-mono">
-          <span class="text-slate-400">Window: <b class="text-slate-200">Last 12 Hours</b></span>
-          <span class="h-3 w-px bg-slate-800"></span>
-          <span id="dataPointsCount" class="text-sky-400 font-bold">0 Actual Points</span>
+        <div class="flex items-center gap-3 text-xs sc-tabular">
+          <span class="sc-text-muted">Window: <b class="sc-text">12h</b></span>
+          <span id="dataPointsCount" class="sc-chip sc-chip--info font-semibold">0 Actual Points</span>
         </div>
       </div>
 
-      <!-- 12-Hour Statistics (Min, Max, Average) Cards -->
-      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        
-        <!-- 1. Temperature 12h Stats -->
-        <div class="p-3.5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold text-rose-400 flex items-center gap-1.5">
-              <i data-lucide="thermometer" class="w-3.5 h-3.5"></i> Temperature (12h)
-            </span>
-          </div>
-          <div class="space-y-1 text-xs font-mono">
-            <div class="flex justify-between"><span class="text-slate-500">Min:</span> <b id="statTempMin" class="text-slate-200">--</b></div>
-            <div class="flex justify-between"><span class="text-slate-500">Max:</span> <b id="statTempMax" class="text-slate-200">--</b></div>
-            <div class="flex justify-between pt-1 border-t border-slate-800/60"><span class="text-slate-400 font-semibold">Average:</span> <b id="statTempAvg" class="text-rose-400 font-bold">--</b></div>
-          </div>
+      <!-- Compact 12-hour Min/Avg/Max Summary Strip -->
+      <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 text-xs sc-tabular">
+        <div class="p-3 rounded-lg sc-subpanel space-y-1">
+          <div class="font-semibold text-rose-400">Temperature (12h)</div>
+          <div class="flex justify-between sc-text-muted"><span>Min <b id="statTempMin" class="sc-text">--</b></span><span>Max <b id="statTempMax" class="sc-text">--</b></span></div>
+          <div class="sc-text-muted">Avg: <b id="statTempAvg" class="text-rose-400">--</b></div>
         </div>
-
-        <!-- 2. Humidity 12h Stats -->
-        <div class="p-3.5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold text-sky-400 flex items-center gap-1.5">
-              <i data-lucide="droplets" class="w-3.5 h-3.5"></i> Humidity (12h)
-            </span>
-          </div>
-          <div class="space-y-1 text-xs font-mono">
-            <div class="flex justify-between"><span class="text-slate-500">Min:</span> <b id="statHumMin" class="text-slate-200">--</b></div>
-            <div class="flex justify-between"><span class="text-slate-500">Max:</span> <b id="statHumMax" class="text-slate-200">--</b></div>
-            <div class="flex justify-between pt-1 border-t border-slate-800/60"><span class="text-slate-400 font-semibold">Average:</span> <b id="statHumAvg" class="text-sky-400 font-bold">--</b></div>
-          </div>
+        <div class="p-3 rounded-lg sc-subpanel space-y-1">
+          <div class="font-semibold text-sky-400">Humidity (12h)</div>
+          <div class="flex justify-between sc-text-muted"><span>Min <b id="statHumMin" class="sc-text">--</b></span><span>Max <b id="statHumMax" class="sc-text">--</b></span></div>
+          <div class="sc-text-muted">Avg: <b id="statHumAvg" class="text-sky-400">--</b></div>
         </div>
-
-        <!-- 3. Gas & Air Safety 12h Stats -->
-        <div class="p-3.5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold text-emerald-400 flex items-center gap-1.5">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Gas Safety (12h)
-            </span>
-          </div>
-          <div class="space-y-1 text-xs font-mono">
-            <div class="flex justify-between"><span class="text-slate-500">State:</span> <b id="statGasState" class="text-emerald-400">100% Safe</b></div>
-            <div class="flex justify-between"><span class="text-slate-500">Alerts:</span> <b id="statGasAlerts" class="text-slate-200">0 Breaches</b></div>
-            <div class="flex justify-between pt-1 border-t border-slate-800/60"><span class="text-slate-400 font-semibold">Air Quality:</span> <b class="text-emerald-400 font-bold">Nominal</b></div>
-          </div>
+        <div class="p-3 rounded-lg sc-subpanel space-y-1">
+          <div class="font-semibold text-emerald-400">Gas Safety (12h)</div>
+          <div class="sc-text-muted">State: <b id="statGasState" class="text-emerald-400">100% Safe</b></div>
+          <div class="sc-text-muted">Alerts: <b id="statGasAlerts" class="sc-text">0 Events</b></div>
         </div>
-
-        <!-- 4. Rain & Precipitation 12h Stats -->
-        <div class="p-3.5 rounded-xl bg-dark-950/80 border border-slate-800/90 flex flex-col justify-between">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-bold text-amber-400 flex items-center gap-1.5">
-              <i data-lucide="cloud-rain" class="w-3.5 h-3.5"></i> Precipitation (12h)
-            </span>
-          </div>
-          <div class="space-y-1 text-xs font-mono">
-            <div class="flex justify-between"><span class="text-slate-500">Events:</span> <b id="statRainEvents" class="text-slate-200">0 Events</b></div>
-            <div class="flex justify-between"><span class="text-slate-500">Condition:</span> <b id="statRainCondition" class="text-emerald-400">Dry Ground</b></div>
-            <div class="flex justify-between pt-1 border-t border-slate-800/60"><span class="text-slate-400 font-semibold">Precip Risk:</span> <b class="text-emerald-400 font-bold">Clear</b></div>
-          </div>
+        <div class="p-3 rounded-lg sc-subpanel space-y-1">
+          <div class="font-semibold text-amber-400">Precipitation (12h)</div>
+          <div class="sc-text-muted">State: <b id="statRainCondition" class="text-emerald-400">Dry Ground</b></div>
+          <div class="sc-text-muted">Events: <b id="statRainEvents" class="sc-text">0 Events</b></div>
         </div>
-
       </div>
 
-      <!-- Clean 12-Hour Telemetry Graphs Container -->
-      <div class="p-4 sm:p-5 rounded-2xl bg-dark-950/70 border border-slate-800/80 space-y-4">
-        
-        <!-- Graph Metric Tabs -->
-        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800/60">
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold text-white tracking-tight">12-Hour Sensor Progression:</span>
-            <span id="chartActiveMetricLabel" class="text-xs font-mono text-sky-400">Temperature &amp; Humidity Trend</span>
+      <!-- Chart Tabs + Canvas -->
+      <div class="p-4 rounded-lg sc-subpanel space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div class="flex items-center gap-2 text-xs">
+            <span class="font-semibold sc-text">Progression:</span>
+            <span id="chartActiveMetricLabel" class="font-mono text-sky-400">Temperature &amp; Humidity Trend</span>
           </div>
 
-          <div class="flex items-center gap-1.5 bg-dark-900 p-1 rounded-xl border border-slate-800 text-xs font-mono">
-            <button id="btnTabClimate" class="px-2.5 py-1 rounded-lg bg-sky-500/20 text-sky-300 font-bold transition">
+          <div class="flex items-center gap-1 p-1 rounded-lg bg-dark-950/90 border border-slate-800 text-xs font-mono" role="tablist" aria-label="Sensor chart series">
+            <button id="btnTabClimate" type="button" class="px-2.5 min-h-[36px] rounded-md bg-sky-500/20 text-sky-300 font-bold transition cursor-pointer">
               Temp &bull; Hum
             </button>
-            <button id="btnTabGas" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">
+            <button id="btnTabGas" type="button" class="px-2.5 min-h-[36px] rounded-md text-slate-400 hover:text-white transition cursor-pointer">
               Gas Safety
             </button>
-            <button id="btnTabRain" class="px-2.5 py-1 rounded-lg text-slate-400 hover:text-white transition">
+            <button id="btnTabRain" type="button" class="px-2.5 min-h-[36px] rounded-md text-slate-400 hover:text-white transition cursor-pointer">
               Precipitation
             </button>
           </div>
         </div>
 
-        <!-- Canvas Container -->
         <div class="h-64 sm:h-72 w-full relative">
           <canvas id="twelveHourChartCanvas"></canvas>
-          <div id="chartLoadingOverlay" class="absolute inset-0 flex flex-col items-center justify-center bg-dark-950/80 backdrop-blur-sm rounded-xl text-center p-4">
-            <i data-lucide="radio" class="w-8 h-8 text-sky-400 animate-pulse mb-2"></i>
-            <div class="text-sm font-bold text-white">Streaming Actual 12-Hour Telemetry...</div>
-            <div class="text-xs text-slate-400 mt-1 max-w-sm font-mono">Recording genuine incoming readings from physical sensors.</div>
+          <div id="chartLoadingOverlay" role="status" aria-live="polite" class="absolute inset-0 flex flex-col items-center justify-center bg-dark-900/90 rounded-lg text-center p-4">
+            <i data-lucide="radio" class="w-6 h-6 text-sky-400 mb-2" aria-hidden="true"></i>
+            <div class="text-sm font-semibold sc-text">Waiting for 12-Hour Telemetry...</div>
+            <div class="text-xs sc-text-muted mt-1 max-w-sm">Recording actual incoming readings from physical Sector 4 sensors.</div>
           </div>
-        </div>
-
-        <div class="flex flex-wrap items-center justify-between text-xs text-slate-500 font-mono pt-2">
-          <span>Resolution: Actual Hardware Packets</span>
-          <span>Time Horizon: 12-Hour Rolling Buffer</span>
         </div>
       </div>
 
-      <!-- Next-6h Hardware Temperature Forecast vs. Weather API Strip -->
-      <div class="p-4 rounded-2xl bg-dark-950/70 border border-violet-500/20 flex flex-wrap items-center justify-between gap-4">
-        <div class="space-y-1">
-          <div class="flex items-center gap-2 text-xs font-bold text-violet-300 uppercase tracking-wider">
-            <i data-lucide="trending-up" class="w-4 h-4 text-violet-400"></i>
+      <!-- Next-6h Hardware Forecast Comparison Strip -->
+      <div class="p-4 rounded-lg sc-subpanel flex flex-wrap items-center justify-between gap-4">
+        <div class="space-y-0.5 min-w-0">
+          <div class="text-xs font-bold text-violet-400 uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="trending-up" class="w-3.5 h-3.5" aria-hidden="true"></i>
             Next-6h Hardware Temp Forecast vs. Weather API
           </div>
-          <div id="sensorForecastProvenance" class="text-[11px] font-mono text-slate-400">Loading forecast model metrics...</div>
+          <div id="sensorForecastProvenance" class="text-[11px] sc-text-muted sc-tabular">Loading forecast model metrics...</div>
         </div>
-        <div class="flex flex-wrap items-center gap-3 text-xs font-mono">
-          <div class="px-3 py-1.5 rounded-xl bg-dark-900 border border-slate-800">
-            <span class="text-slate-400">Hardware +6h:</span>
-            <span id="sensorForecastHwVal" class="font-bold text-violet-300 ml-1">--</span>
+        <div class="flex flex-wrap items-center gap-2 text-xs sc-tabular">
+          <div class="px-3 py-1.5 rounded-md bg-dark-900 border border-slate-800">
+            <span class="sc-text-muted">Hardware +6h:</span>
+            <b id="sensorForecastHwVal" class="text-violet-400 ml-1">--</b>
           </div>
-          <div class="px-3 py-1.5 rounded-xl bg-dark-900 border border-slate-800">
-            <span class="text-slate-400">Weather API +6h:</span>
-            <span id="sensorForecastApiVal" class="font-bold text-emerald-300 ml-1">--</span>
+          <div class="px-3 py-1.5 rounded-md bg-dark-900 border border-slate-800">
+            <span class="sc-text-muted">Weather API +6h:</span>
+            <b id="sensorForecastApiVal" class="text-emerald-400 ml-1">--</b>
           </div>
-          <div class="px-3 py-1.5 rounded-xl bg-dark-900 border border-slate-800">
-            <span class="text-slate-400">MAE / RMSE:</span>
-            <span id="sensorForecastErrVal" class="font-bold text-sky-300 ml-1">--</span>
+          <div class="px-3 py-1.5 rounded-md bg-dark-900 border border-slate-800">
+            <span class="sc-text-muted">MAE / RMSE:</span>
+            <b id="sensorForecastErrVal" class="text-sky-400 ml-1">--</b>
           </div>
         </div>
       </div>
-
     </section>
 
   </main>
 
   <!-- ================= FOOTER ================= -->
-  <footer class="border-t border-slate-800/80 bg-dark-900/60 backdrop-blur px-6 py-4 mt-auto text-xs text-slate-500 flex flex-wrap items-center justify-between gap-4">
-    <div class="flex items-center gap-2 font-mono">
-      <span class="h-2 w-2 rounded-full bg-emerald-400"></span>
-      <span>Station: <code class="text-slate-400 font-semibold">Sector 4 Node (Anand)</code></span>
-      <span class="text-slate-700">|</span>
-      <span>Probes: <code class="text-slate-400">Temperature &bull; Humidity &bull; Gas &bull; Rain</code></span>
+  <footer class="sc-footer mt-auto">
+    <div class="sc-footer-inner">
+      <div class="sc-footer-brand">
+        <div class="sc-footer-logo" aria-hidden="true"></div>
+        <div class="min-w-0">
+          <div class="text-xs font-semibold sc-text truncate">Smart City Command Center</div>
+          <div class="text-[11px] sc-text-muted truncate">Sector 4 Node (Anand) • Temp • Humidity • Gas • Rain</div>
+        </div>
+      </div>
+
+      <nav aria-label="Footer navigation" class="sc-footer-nav">
+        <a href="/" class="sc-footer-link">Overview</a>
+        <a href="/map" class="sc-footer-link">Live Map</a>
+        <a href="/mobility" class="sc-footer-link">Mobility</a>
+        <a href="/services" class="sc-footer-link">Parking &amp; SOS</a>
+        <a href="/analytics" class="sc-footer-link">Analytics</a>
+        <a href="/security" class="sc-footer-link">Security</a>
+        <a href="/sensors" aria-current="page" class="sc-footer-link">IoT Sensors</a>
+      </nav>
+
+      <div class="sc-footer-meta">
+        <span class="sc-status-pill sc-status-pill--neutral sc-tabular">
+          <span class="sc-dot sc-dot--good" aria-hidden="true"></span>
+          Sector 4 Node
+        </span>
+      </div>
     </div>
-    <div class="text-slate-400">
-      Smart City IoT Minimal Sensor Dashboard &copy; 2026 &bull; Production Ready
+    <div class="sc-footer-bottom">
+      <div class="sc-footer-bottom-inner">
+        <span>Data: Firebase RTDB • Hardware DHT22 / MQ-2 / Rain Probes</span>
+        <span>&copy; 2026 Smart City Platform</span>
+      </div>
     </div>
   </footer>
 
-  <!-- Shared Nav + Controller Script -->
   <script src="js/nav.js"></script>
   <script type="module" src="js/sensor-dashboard.js"></script>
 </body>

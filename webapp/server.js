@@ -340,7 +340,7 @@ app.get('/api/location/weather', async (req, res) => {
   }
 
   try {
-    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure&daily=sunrise,sunset,daylight_duration&forecast_days=1&timezone=auto`;
+    const weatherUrl = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,weather_code,wind_speed_10m,wind_direction_10m,surface_pressure,visibility,uv_index&daily=sunrise,sunset,daylight_duration&forecast_days=1&timezone=auto`;
     const airUrl = `https://air-quality-api.open-meteo.com/v1/air-quality?latitude=${lat}&longitude=${lon}&current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone&timezone=auto`;
 
     // Fetch Weather & Air Quality in parallel
@@ -364,6 +364,8 @@ app.get('/api/location/weather', async (req, res) => {
     const windSpeed = Math.round(cur.wind_speed_10m ?? 10);
     const windDeg = Math.round(cur.wind_direction_10m ?? 270);
     const pressure = Math.round(cur.surface_pressure ?? 1010);
+    const visibilityKm = typeof cur.visibility === 'number' ? Math.round((cur.visibility / 1000) * 10) / 10 : null;
+    const uvIndex = typeof cur.uv_index === 'number' ? Math.round(cur.uv_index * 10) / 10 : null;
     const rainProb = precip > 0 ? 90 : (cur.weather_code >= 51 ? 65 : 20);
 
     let finalCondition = wmo.condition;
@@ -388,6 +390,8 @@ app.get('/api/location/weather', async (req, res) => {
       windDegree: windDeg,
       windDirection: degreesToCompass(windDeg),
       pressure: pressure,
+      visibility: visibilityKm,
+      uvIndex: uvIndex,
       precipitation: precip,
       rainProbability: rainProb
     };

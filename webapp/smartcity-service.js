@@ -188,7 +188,7 @@ async function fetchAnandExternalData(config) {
 
   // 2. High-precision live Open-Meteo Weather & Air Quality API for Anand, Gujarat
   try {
-    const weatherUrl = 'https://api.open-meteo.com/v1/forecast?latitude=22.5645&longitude=72.9289&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,showers,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m&hourly=precipitation_probability&daily=sunrise,sunset,daylight_duration&forecast_days=1&timezone=auto';
+    const weatherUrl = 'https://api.open-meteo.com/v1/forecast?latitude=22.5645&longitude=72.9289&current=temperature_2m,relative_humidity_2m,apparent_temperature,precipitation,rain,showers,weather_code,cloud_cover,surface_pressure,wind_speed_10m,wind_direction_10m,visibility,uv_index&hourly=precipitation_probability&daily=sunrise,sunset,daylight_duration&forecast_days=1&timezone=auto';
     const airUrl = 'https://air-quality-api.open-meteo.com/v1/air-quality?latitude=22.5645&longitude=72.9289&current=us_aqi,pm10,pm2_5,carbon_monoxide,nitrogen_dioxide,sulphur_dioxide,ozone&timezone=auto';
 
     const [wRes, aRes] = await Promise.all([
@@ -256,8 +256,8 @@ async function fetchAnandExternalData(config) {
           windDegree: deg,
           pressure: Math.round(cur.surface_pressure),
           humidity: Math.round(cur.relative_humidity_2m),
-          uvIndex: 4,
-          visibility: 10,
+          uvIndex: typeof cur.uv_index === 'number' ? Math.round(cur.uv_index * 10) / 10 : null,
+          visibility: typeof cur.visibility === 'number' ? Math.round((cur.visibility / 1000) * 10) / 10 : null,
           cloudCover: cur.cloud_cover || 60,
           precipitation: precipMm,
           rain: cur.rain || 0,

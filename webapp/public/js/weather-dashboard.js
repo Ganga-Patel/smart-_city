@@ -73,6 +73,9 @@ class WeatherAirDashboard {
     if (document.getElementById('pollutantChartCanvas')) this.initPollutantChart();
     if (document.getElementById('predictiveForecastSection')) this.initForecastModule();
     if (document.getElementById('urbanMapCanvas')) this.initMap();
+    if (!this.mapSearch && document.getElementById('mapSearchInput')) {
+      this.mapSearch = new SmartCityMapSearch(null, this.mapState, null);
+    }
     if (document.getElementById('smartParkingSection')) this.initParkingModule();
     if (document.getElementById('fogSecuritySection')) this.initFogSecurityModule();
     if (document.getElementById('transitTrackingSection')) this.initTransitTrackingModule();
@@ -257,8 +260,21 @@ class WeatherAirDashboard {
     if (headerBadge) headerBadge.textContent = 'Locating Nearest Station...';
 
     if ('geolocation' in navigator) {
+      let settled = false;
+      const geoSafetyTimer = !isManual && !this.currentLocation
+        ? setTimeout(() => {
+            if (!settled && !this.currentLocation) {
+              settled = true;
+              this.fallbackToDefaultLocation();
+            }
+          }, 5000)
+        : null;
+
       navigator.geolocation.getCurrentPosition(
         async (pos) => {
+          if (settled) return;
+          settled = true;
+          if (geoSafetyTimer) clearTimeout(geoSafetyTimer);
           const lat = pos.coords.latitude;
           const lon = pos.coords.longitude;
           try {
@@ -282,9 +298,14 @@ class WeatherAirDashboard {
           }
         },
         (err) => {
+          if (settled) return;
+          settled = true;
+          if (geoSafetyTimer) clearTimeout(geoSafetyTimer);
           console.warn('Geolocation unavailable, falling back:', err.message);
           if (!this.currentLocation) {
             this.fallbackToDefaultLocation();
+          } else {
+            this.updateLocationLabels(this.currentLocation);
           }
         },
         { timeout: 8000, enableHighAccuracy: false, maximumAge: 300000 }
@@ -608,10 +629,10 @@ class WeatherAirDashboard {
     if (pressureEl) pressureEl.textContent = `${weather.pressure ?? 1011} hPa`;
 
     const uvEl = document.getElementById('weatherUv');
-    if (uvEl) uvEl.textContent = `UV ${weather.uvIndex ?? 4}`;
+    if (uvEl) uvEl.textContent = typeof weather.uvIndex === 'number' ? `UV ${weather.uvIndex}` : 'UV --';
 
     const visEl = document.getElementById('weatherVisibility');
-    if (visEl) visEl.textContent = `${weather.visibility ?? 10} km`;
+    if (visEl) visEl.textContent = typeof weather.visibility === 'number' ? `${weather.visibility} km` : '-- km';
 
     // =========================================================================
     // BOX 2: AIR QUALITY (RADIAL RING & POLLUTANTS)

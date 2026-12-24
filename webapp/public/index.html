@@ -482,10 +482,11 @@
         </div>
       </summary>
 
-      <section id="solarLunarSection" class="px-5 sm:px-6 pb-6 pt-4 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-6">
-        <!-- Solar -->
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
+      <section id="solarLunarSection" class="px-5 sm:px-6 pb-5 pt-4 border-t border-slate-800 grid grid-cols-1 md:grid-cols-2 gap-6 items-stretch">
+        <!-- Solar (4 matched rows mirroring Lunar column exactly) -->
+        <div class="flex flex-col gap-3 md:pr-6 md:border-r md:border-slate-800">
+          <!-- Row 1: Header -->
+          <div class="flex items-center justify-between gap-2 min-h-[28px]">
             <h3 class="sc-section-label flex items-center gap-1.5">
               <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400" aria-hidden="true"></i>
               Solar Progression
@@ -493,6 +494,21 @@
             <span id="ephemerisSolarNoon" class="sc-chip sc-chip--neutral sc-tabular">Noon: --</span>
           </div>
 
+          <!-- Row 2: Daylight Summary Card (matches Moon Phase card height) -->
+          <div class="p-3 rounded-lg sc-subpanel flex items-center justify-between gap-3 min-h-[64px]">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="w-8 h-8 rounded-lg flex items-center justify-center bg-amber-500/15 text-amber-400 shrink-0" aria-hidden="true">
+                <i data-lucide="clock" class="w-4 h-4"></i>
+              </span>
+              <div class="min-w-0">
+                <div class="text-sm font-semibold sc-text sc-tabular truncate">Daylight: <span id="ephemerisDaylightDuration">--</span></div>
+                <div id="ephemerisDaylightStatus" class="text-xs sc-text-muted sc-tabular truncate">--</div>
+              </div>
+            </div>
+            <span class="text-xs sc-text-muted shrink-0 hidden sm:inline">Solar Arc</span>
+          </div>
+
+          <!-- Row 3: Sunrise & Sunset -->
           <div class="grid grid-cols-2 gap-3 text-xs">
             <div class="p-3 rounded-lg sc-subpanel">
               <div class="sc-text-muted flex items-center gap-1">
@@ -508,10 +524,10 @@
             </div>
           </div>
 
-          <div class="space-y-1.5 text-xs">
-            <div class="flex items-center justify-between sc-text-muted">
-              <span>Daylight: <b id="ephemerisDaylightDuration" class="sc-text sc-tabular">--</b></span>
-              <span id="ephemerisDaylightStatus" class="sc-tabular">--</span>
+          <!-- Row 4: Progress Bar aligned at bottom -->
+          <div class="space-y-1.5 mt-auto pt-1">
+            <div class="flex justify-between text-[11px] sc-text-muted">
+              <span>Dawn</span><span>Midday</span><span>Dusk</span>
             </div>
             <div class="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
               <div id="ephemerisDaylightBar" class="h-full rounded-full bg-amber-400 transition-all duration-300" style="width: 0%"></div>
@@ -519,9 +535,10 @@
           </div>
         </div>
 
-        <!-- Lunar -->
-        <div class="space-y-4">
-          <div class="flex items-center justify-between">
+        <!-- Lunar (4 matched rows mirroring Solar column exactly) -->
+        <div class="flex flex-col gap-3">
+          <!-- Row 1: Header -->
+          <div class="flex items-center justify-between gap-2 min-h-[28px]">
             <h3 class="sc-section-label flex items-center gap-1.5">
               <i data-lucide="moon" class="w-3.5 h-3.5 text-sky-400" aria-hidden="true"></i>
               Lunar Cycle
@@ -529,29 +546,36 @@
             <span id="ephemerisMoonCycleDay" class="sc-chip sc-chip--neutral sc-tabular">Day --</span>
           </div>
 
-          <div class="p-3 rounded-lg sc-subpanel flex items-center justify-between gap-3">
+          <!-- Row 2: Moon Phase Summary Card (matches Daylight Summary card height) -->
+          <div class="p-3 rounded-lg sc-subpanel flex items-center justify-between gap-3 min-h-[64px]">
             <div class="flex items-center gap-2.5 min-w-0">
-              <span id="ephemerisMoonIcon" class="text-xl shrink-0" aria-hidden="true">🌙</span>
+              <span id="ephemerisMoonIcon" class="w-8 h-8 rounded-lg flex items-center justify-center text-xl shrink-0" aria-hidden="true">🌙</span>
               <div class="min-w-0">
                 <div id="ephemerisMoonPhase" class="text-sm font-semibold sc-text truncate">--</div>
-                <div id="ephemerisMoonIllumination" class="text-xs sc-text-muted sc-tabular">--</div>
+                <div id="ephemerisMoonIllumination" class="text-xs sc-text-muted sc-tabular truncate">--</div>
               </div>
             </div>
             <span id="ephemerisSynodicProgress" class="text-xs sc-text-muted sc-tabular shrink-0">--</span>
           </div>
 
+          <!-- Row 3: Moonrise & Moonset -->
           <div class="grid grid-cols-2 gap-3 text-xs">
             <div class="p-3 rounded-lg sc-subpanel">
-              <div class="sc-text-muted">Moonrise</div>
+              <div class="sc-text-muted flex items-center gap-1">
+                <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-sky-400" aria-hidden="true"></i> Moonrise
+              </div>
               <div id="ephemerisMoonrise" class="text-base font-semibold sc-text sc-tabular mt-1">--</div>
             </div>
             <div class="p-3 rounded-lg sc-subpanel">
-              <div class="sc-text-muted">Moonset</div>
+              <div class="sc-text-muted flex items-center gap-1">
+                <i data-lucide="arrow-down-right" class="w-3.5 h-3.5 sc-text-muted" aria-hidden="true"></i> Moonset
+              </div>
               <div id="ephemerisMoonset" class="text-base font-semibold sc-text sc-tabular mt-1">--</div>
             </div>
           </div>
 
-          <div class="space-y-1">
+          <!-- Row 4: Progress Bar aligned at bottom -->
+          <div class="space-y-1.5 mt-auto pt-1">
             <div class="flex justify-between text-[11px] sc-text-muted">
               <span>New</span><span>First Qtr</span><span>Full</span><span>Last Qtr</span>
             </div>
@@ -641,18 +665,34 @@
   </main>
 
   <!-- ================= FOOTER ================= -->
-  <footer class="sc-footer mt-auto px-4 sm:px-6 lg:px-8 py-4 text-xs">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div id="footerLocationName">Smart City Command Center • Live Urban Telemetry</div>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a href="/" class="hover:underline">Overview</a>
-        <a href="/map" class="hover:underline">Map</a>
-        <a href="/mobility" class="hover:underline">Mobility</a>
-        <a href="/services" class="hover:underline">Parking &amp; SOS</a>
-        <a href="/analytics" class="hover:underline">Analytics</a>
-        <a href="/security" class="hover:underline">Security</a>
-        <a href="/sensors" class="hover:underline">IoT Sensors</a>
-        <span class="font-medium sc-tabular">Manual Refresh Only</span>
+  <footer class="sc-footer mt-auto">
+    <div class="sc-footer-inner">
+      <div class="sc-footer-brand">
+        <div class="sc-footer-logo" aria-hidden="true"></div>
+        <div class="min-w-0">
+          <div class="text-xs font-semibold sc-text truncate">Smart City Command Center</div>
+          <div id="footerLocationName" class="text-[11px] sc-text-muted truncate">Anand, Gujarat • Live Urban Telemetry</div>
+        </div>
+      </div>
+
+      <nav aria-label="Footer navigation" class="sc-footer-nav">
+        <a href="/" aria-current="page" class="sc-footer-link">Overview</a>
+        <a href="/map" class="sc-footer-link">Live Map</a>
+        <a href="/mobility" class="sc-footer-link">Mobility</a>
+        <a href="/services" class="sc-footer-link">Parking &amp; SOS</a>
+        <a href="/analytics" class="sc-footer-link">Analytics</a>
+        <a href="/security" class="sc-footer-link">Security</a>
+        <a href="/sensors" class="sc-footer-link">IoT Sensors</a>
+      </nav>
+
+      <div class="sc-footer-meta">
+        <span class="sc-status-pill sc-status-pill--neutral sc-tabular">Manual Refresh Only</span>
+      </div>
+    </div>
+    <div class="sc-footer-bottom">
+      <div class="sc-footer-bottom-inner">
+        <span>Data: Open-Meteo • Mappls Traffic • OpenStreetMap • Firebase RTDB</span>
+        <span>&copy; 2026 Smart City Platform</span>
       </div>
     </div>
   </footer>

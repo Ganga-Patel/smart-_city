@@ -1802,6 +1802,126 @@ html.light-theme footer.sc-footer {
   box-shadow: none !important;
 }
 
+.sc-footer-inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 1rem;
+}
+
+@media (min-width: 640px) {
+  .sc-footer-inner {
+    padding: 1.5rem 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  .sc-footer-inner {
+    padding: 1.5rem 2rem;
+    grid-template-columns: minmax(0, 1.3fr) minmax(0, 1.4fr) auto;
+    align-items: center;
+    gap: 1.5rem;
+  }
+}
+
+.sc-footer-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.sc-footer-logo {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background-image: url('/logo/logo-dark-square.png');
+  background-size: contain;
+  background-repeat: no-repeat;
+  background-position: center;
+  background-color: #0f172a;
+  border: 1px solid var(--sc-border-strong);
+  flex-shrink: 0;
+}
+
+.sc-footer-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+}
+
+@media (min-width: 1024px) {
+  .sc-footer-nav {
+    justify-content: center;
+  }
+}
+
+.sc-footer-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 0.25rem 0.625rem;
+  border-radius: 6px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  color: var(--sc-text-muted);
+  transition: color 0.15s ease, background-color 0.15s ease;
+  white-space: nowrap;
+}
+
+.sc-footer-link:hover {
+  color: var(--sc-text);
+  background: var(--sc-surface-hover);
+}
+
+.sc-footer-link[aria-current="page"] {
+  color: var(--sc-accent);
+  background: var(--sc-accent-soft);
+  font-weight: 600;
+}
+
+.sc-footer-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  font-size: 0.75rem;
+}
+
+@media (min-width: 1024px) {
+  .sc-footer-meta {
+    justify-content: flex-end;
+  }
+}
+
+.sc-footer-bottom {
+  border-top: 1px solid var(--sc-border);
+  background: var(--sc-surface-2);
+}
+
+.sc-footer-bottom-inner {
+  max-width: 80rem;
+  margin: 0 auto;
+  padding: 0.625rem 1rem;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  font-size: 0.6875rem;
+  color: var(--sc-text-muted);
+}
+
+@media (min-width: 640px) {
+  .sc-footer-bottom-inner { padding: 0.625rem 1.5rem; }
+}
+@media (min-width: 1024px) {
+  .sc-footer-bottom-inner { padding: 0.625rem 2rem; }
+}
+
 /* Suppress oversized decorative blurs on calm panels */
 .sc-panel .blur-3xl,
 .glass-panel .blur-3xl,
@@ -1877,6 +1997,16 @@ html.light-theme #healthHazardBanner button {
 }
 html.light-theme #healthHazardBanner button:hover {
   background: #ffe4e6 !important;
+}
+
+/* Search dropdown items in Light & Dark modes */
+#mapSearchResults .search-result-item:hover {
+  background-color: var(--sc-surface-hover) !important;
+}
+#mapSearchResults {
+  background-color: var(--sc-surface) !important;
+  border-color: var(--sc-border-strong) !important;
+  box-shadow: 0 12px 28px -8px rgba(0, 0, 0, 0.25);
 }
 
 /* Prevent broken-image box before live weather icon URL loads */

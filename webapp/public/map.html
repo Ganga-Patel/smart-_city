@@ -446,18 +446,34 @@
   </main>
 
   <!-- ================= FOOTER ================= -->
-  <footer class="sc-footer mt-auto px-4 sm:px-6 lg:px-8 py-4 text-xs">
-    <div class="max-w-7xl mx-auto flex flex-wrap items-center justify-between gap-3">
-      <div id="footerLocationName">Smart City Command Center • Live Urban Telemetry</div>
-      <div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-        <a href="/" class="hover:underline">Overview</a>
-        <a href="/map" class="hover:underline">Map</a>
-        <a href="/mobility" class="hover:underline">Mobility</a>
-        <a href="/services" class="hover:underline">Parking &amp; SOS</a>
-        <a href="/analytics" class="hover:underline">Analytics</a>
-        <a href="/security" class="hover:underline">Security</a>
-        <a href="/sensors" class="hover:underline">IoT Sensors</a>
-        <span class="font-medium sc-tabular">Manual Refresh Only</span>
+  <footer class="sc-footer mt-auto">
+    <div class="sc-footer-inner">
+      <div class="sc-footer-brand">
+        <div class="sc-footer-logo" aria-hidden="true"></div>
+        <div class="min-w-0">
+          <div class="text-xs font-semibold sc-text truncate">Smart City Command Center</div>
+          <div id="footerLocationName" class="text-[11px] sc-text-muted truncate">Anand, Gujarat • Live Urban Telemetry</div>
+        </div>
+      </div>
+
+      <nav aria-label="Footer navigation" class="sc-footer-nav">
+        <a href="/" class="sc-footer-link">Overview</a>
+        <a href="/map" aria-current="page" class="sc-footer-link">Live Map</a>
+        <a href="/mobility" class="sc-footer-link">Mobility</a>
+        <a href="/services" class="sc-footer-link">Parking &amp; SOS</a>
+        <a href="/analytics" class="sc-footer-link">Analytics</a>
+        <a href="/security" class="sc-footer-link">Security</a>
+        <a href="/sensors" class="sc-footer-link">IoT Sensors</a>
+      </nav>
+
+      <div class="sc-footer-meta">
+        <span class="sc-status-pill sc-status-pill--neutral sc-tabular">Manual Refresh Only</span>
+      </div>
+    </div>
+    <div class="sc-footer-bottom">
+      <div class="sc-footer-bottom-inner">
+        <span>Data: Open-Meteo • Mappls Traffic • OpenStreetMap • Firebase RTDB</span>
+        <span>&copy; 2026 Smart City Platform</span>
       </div>
     </div>
   </footer>
