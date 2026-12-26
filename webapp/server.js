@@ -420,7 +420,7 @@ app.get('/api/location/weather', async (req, res) => {
     const trafficPayload = await mapplsTrafficService.fetchTrafficForLocation(lat, lon, name);
 
     // 4. Solar & Lunar Ephemeris Payload
-    const astronomyPayload = smartcityService.computeAstronomy(wRes.daily, new Date());
+    const astronomyPayload = smartcityService.computeAstronomy(wRes.daily, new Date(), wRes.utc_offset_seconds);
 
     const payload = {
       success: true,

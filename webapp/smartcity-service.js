@@ -242,7 +242,7 @@ async function fetchAnandExternalData(config) {
       else if (aqiScore > 100) aqiStatus = 'Unhealthy for Sensitive Groups';
       else if (aqiScore > 50) aqiStatus = 'Moderate';
 
-      const astronomy = computeAstronomy(wRes.daily, new Date());
+      const astronomy = computeAstronomy(wRes.daily, new Date(), wRes.utc_offset_seconds);
 
       const result = {
         weather: {
@@ -332,36 +332,54 @@ async function fetchAnandExternalData(config) {
  * @param {Object} wDaily - Daily forecast object from Open-Meteo containing { sunrise, sunset, daylight_duration }
  * @param {Date} date - Current date/time reference
  */
-function computeAstronomy(wDaily, date = new Date()) {
+function computeAstronomy(wDaily, date = new Date(), utcOffsetSeconds = null) {
   let sunriseStr = '06:24 AM';
   let sunsetStr = '06:44 PM';
   let solarNoonStr = '12:34 PM';
   let daylightDurationStr = '12h 20m';
   let daylightPercent = 54;
 
+  const format12h = (h, m) => {
+    const wrappedH = ((h % 24) + 24) % 24;
+    const ampm = wrappedH >= 12 ? 'PM' : 'AM';
+    const h12 = wrappedH % 12 === 0 ? 12 : wrappedH % 12;
+    return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
+  };
+
+  // Parse Open-Meteo local wall-clock timestamp (YYYY-MM-DDTHH:MM) without server-timezone drift
+  const parseLocalMinutes = (isoStr) => {
+    const match = typeof isoStr === 'string' && isoStr.match(/T(\d{2}):(\d{2})/);
+    if (!match) return null;
+    return parseInt(match[1], 10) * 60 + parseInt(match[2], 10);
+  };
+
   if (wDaily && Array.isArray(wDaily.sunrise) && wDaily.sunrise[0]) {
-    const rawRise = wDaily.sunrise[0];
-    const rawSet = wDaily.sunset[0];
-    const riseDate = new Date(rawRise);
-    const setDate = new Date(rawSet);
+    const riseMin = parseLocalMinutes(wDaily.sunrise[0]);
+    const setMin = parseLocalMinutes(wDaily.sunset && wDaily.sunset[0]);
 
-    if (!isNaN(riseDate.getTime()) && !isNaN(setDate.getTime())) {
-      sunriseStr = riseDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-      sunsetStr = setDate.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+    if (riseMin !== null && setMin !== null && setMin > riseMin) {
+      sunriseStr = format12h(Math.floor(riseMin / 60), riseMin % 60);
+      sunsetStr = format12h(Math.floor(setMin / 60), setMin % 60);
 
-      const noonMs = (riseDate.getTime() + setDate.getTime()) / 2;
-      solarNoonStr = new Date(noonMs).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+      const noonMin = Math.round((riseMin + setMin) / 2);
+      solarNoonStr = format12h(Math.floor(noonMin / 60), noonMin % 60);
 
-      const durSec = (wDaily.daylight_duration && wDaily.daylight_duration[0]) || ((setDate - riseDate) / 1000);
+      const durSec = (wDaily.daylight_duration && wDaily.daylight_duration[0]) || ((setMin - riseMin) * 60);
       const durHours = Math.floor(durSec / 3600);
       const durMins = Math.floor((durSec % 3600) / 60);
       daylightDurationStr = `${durHours}h ${durMins}m`;
 
-      const nowMs = date.getTime();
-      if (nowMs <= riseDate.getTime()) daylightPercent = 0;
-      else if (nowMs >= setDate.getTime()) daylightPercent = 100;
+      // Convert current UTC time into the city's true local time using Open-Meteo utc_offset_seconds
+      const offsetSec = typeof utcOffsetSeconds === 'number' && !isNaN(utcOffsetSeconds)
+        ? utcOffsetSeconds
+        : -date.getTimezoneOffset() * 60;
+      const cityNow = new Date(date.getTime() + offsetSec * 1000);
+      const nowMin = cityNow.getUTCHours() * 60 + cityNow.getUTCMinutes() + cityNow.getUTCSeconds() / 60;
+
+      if (nowMin <= riseMin) daylightPercent = 0;
+      else if (nowMin >= setMin) daylightPercent = 100;
       else {
-        daylightPercent = Math.round(((nowMs - riseDate.getTime()) / (setDate.getTime() - riseDate.getTime())) * 100);
+        daylightPercent = Math.round(((nowMin - riseMin) / (setMin - riseMin)) * 100);
       }
     }
   }
@@ -431,12 +449,6 @@ function computeAstronomy(wDaily, date = new Date()) {
   const moonsetFloat = (moonriseFloat + 12.4) % 24;
   const msH = Math.floor(moonsetFloat);
   const msM = Math.floor((moonsetFloat - msH) * 60);
-
-  const format12h = (h, m) => {
-    const ampm = h >= 12 ? 'PM' : 'AM';
-    const h12 = h % 12 === 0 ? 12 : h % 12;
-    return `${String(h12).padStart(2, '0')}:${String(m).padStart(2, '0')} ${ampm}`;
-  };
 
   return {
     sunrise: sunriseStr,
