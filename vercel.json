@@ -16,6 +16,34 @@
       "destination": "/webapp/server.js"
     },
     {
+      "source": "/map",
+      "destination": "/webapp/public/map.html"
+    },
+    {
+      "source": "/mobility",
+      "destination": "/webapp/public/mobility.html"
+    },
+    {
+      "source": "/services",
+      "destination": "/webapp/public/services.html"
+    },
+    {
+      "source": "/analytics",
+      "destination": "/webapp/public/analytics.html"
+    },
+    {
+      "source": "/security",
+      "destination": "/webapp/public/security.html"
+    },
+    {
+      "source": "/sensors",
+      "destination": "/webapp/public/sensor-dashboard.html"
+    },
+    {
+      "source": "/sensor-dashboard",
+      "destination": "/webapp/public/sensor-dashboard.html"
+    },
+    {
       "source": "/(.*)",
       "destination": "/webapp/public/$1"
     }
