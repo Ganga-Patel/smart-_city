@@ -8,30 +8,31 @@ const { spawn } = require('node:child_process');
 const telemetrySchema = require('../webapp/telemetry-schema');
 const { createFogGatewayService } = require('../webapp/fog-gateway-service');
 
-test('Canonical schema enforces active-low MQ2 and Rain polarity', () => {
-  // MQ2 = 0 -> gasAlert true, 480 PPM; Rain = 0 -> rainDetected true
+test('Canonical schema enforces active-low MQ2 and active-high Rain polarity', () => {
+  // MQ2 = 0 -> gasAlert true, 480 PPM; Rain = 1 -> rainDetected true
   const alertPkt = telemetrySchema.normalizeTelemetryPacket({
     DHT22: { temperature: 31.2, humidity: 64.5 },
-    Rain: { value: 0 },
+    Rain: { value: 1 },
     MQ2: { value: 0 },
     GPS: { lat: 22.5645, lon: 72.9289, satellites: 8 }
   });
   assert.equal(alertPkt.sensors.mq2Raw, 0);
   assert.equal(alertPkt.sensors.gasAlert, true);
   assert.equal(alertPkt.sensors.gasPpm, 480);
-  assert.equal(alertPkt.sensors.rainRaw, 0);
+  assert.equal(alertPkt.sensors.rainRaw, 1);
   assert.equal(alertPkt.sensors.rainDetected, true);
   assert.equal(alertPkt.location.gpsFix, true);
 
-  // MQ2 = 1 -> gasAlert false, 120 PPM; Rain = 1 -> rainDetected false
+  // MQ2 = 1 -> gasAlert false, 120 PPM; Rain = 0 -> rainDetected false
   const normalPkt = telemetrySchema.normalizeTelemetryPacket({
     nodeId: 'node_02',
-    sensors: { temperature: 27.4, humidity: 55.0, rainRaw: 1, mq2Raw: 1 },
+    sensors: { temperature: 27.4, humidity: 55.0, rainRaw: 0, mq2Raw: 1 },
     location: { lat: 22.5516, lon: 72.9300 }
   });
   assert.equal(normalPkt.sensors.mq2Raw, 1);
   assert.equal(normalPkt.sensors.gasAlert, false);
   assert.equal(normalPkt.sensors.gasPpm, 120);
+  assert.equal(normalPkt.sensors.rainRaw, 0);
   assert.equal(normalPkt.sensors.rainDetected, false);
 });
 

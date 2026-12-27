@@ -165,7 +165,10 @@ function renderSharedNav() {
           ${!isSensorPage ? `
           <span class="hidden xl:inline-flex items-center gap-1.5 text-xs sc-text-muted shrink-0">
             <span>Manual Refresh Only</span>
-          </span>` : ''}
+          </span>` : `
+          <span class="hidden xl:inline-flex items-center gap-1.5 text-xs sc-text-muted shrink-0">
+            <span>Auto-Refresh: 10s</span>
+          </span>`}
         </div>
       </nav>
 

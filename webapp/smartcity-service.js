@@ -504,11 +504,23 @@ async function fetchFirebaseSensorData(db, firebaseDbUrl) {
   return {
     temperature: 26.0,
     humidity: 47.0,
-    rain: { value: 1, isRaining: false, status: 'Clear & Dry' },
-    gas: { value: 1, isAlert: false, status: 'Normal' },
+    rain: { value: 0, isRaining: false, status: 'Clear & Dry' },
+    gas: { value: 1, isAlert: false, status: 'Safe / Clean Air' },
     isLive: false,
     timestamp: Date.now()
   };
+}
+
+/**
+ * Safe digital bit parser using Number(...) (handles numbers, "0"/"1" strings, and booleans)
+ */
+function parseDigitalBit(val, fallback) {
+  if (val === true) return 1;
+  if (val === false) return 0;
+  if (val === null || val === undefined || val === '') return fallback;
+  const num = Number(val);
+  if (!Number.isFinite(num)) return fallback;
+  return num === 0 ? 0 : 1;
 }
 
 /**
@@ -517,21 +529,21 @@ async function fetchFirebaseSensorData(db, firebaseDbUrl) {
 function normalizeFirebaseData(raw) {
   const dhtTemp = raw?.smartcity?.DHT22?.temperature ?? raw?.sensor?.temperature?.value ?? 26.0;
   const dhtHumid = raw?.smartcity?.DHT22?.humidity ?? raw?.sensor?.humidity?.value ?? 47.0;
-  const rainRaw = raw?.smartcity?.Rain?.value ?? 1;
-  const mq2Raw = raw?.smartcity?.MQ2?.value ?? 1;
+  const rainRaw = parseDigitalBit(raw?.smartcity?.Rain?.value, 0); // 0 = Dry/Clear, 1 = Rain Detected
+  const mq2Raw = parseDigitalBit(raw?.smartcity?.MQ2?.value, 1);   // Active-LOW DO: 1 = Safe, 0 = Gas Alert
 
   return {
     temperature: typeof dhtTemp === 'number' ? dhtTemp : parseFloat(dhtTemp) || 26.0,
     humidity: typeof dhtHumid === 'number' ? dhtHumid : parseFloat(dhtHumid) || 47.0,
     rain: {
       value: rainRaw,
-      isRaining: rainRaw === 0,
-      status: rainRaw === 0 ? 'Precipitation Detected' : 'Clear & Dry'
+      isRaining: rainRaw === 1,
+      status: rainRaw === 1 ? 'Rain Detected' : 'Clear & Dry'
     },
     gas: {
       value: mq2Raw,
-      isAlert: mq2Raw === 0, // MQ2 digital DO drops LOW on alert
-      status: mq2Raw === 0 ? 'Elevated Gas Detected' : 'Safe / Normal'
+      isAlert: mq2Raw === 0, // MQ-2 digital DO drops LOW on gas/smoke alert
+      status: mq2Raw === 0 ? 'Gas / Smoke Alert' : 'Safe / Clean Air'
     },
     isLive: Boolean(raw && (raw.smartcity || raw.sensor)),
     timestamp: Date.now()

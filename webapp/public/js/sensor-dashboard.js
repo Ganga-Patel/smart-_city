@@ -21,6 +21,16 @@ const FIREBASE_CONFIG = {
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 const STORAGE_KEY_12H = 'smartcity_sensor_12h_log';
 
+// Safe digital bit parser using Number(...) — handles numbers, numeric strings ("0"/"1"), and booleans
+function parseDigitalBit(rawVal, fallback) {
+  if (rawVal === true) return 1;
+  if (rawVal === false) return 0;
+  if (rawVal === null || rawVal === undefined || rawVal === '') return fallback;
+  const num = Number(rawVal);
+  if (!Number.isFinite(num)) return fallback;
+  return num === 0 ? 0 : 1;
+}
+
 class MinimalSensorDashboardApp {
   constructor() {
     this.app = null;
@@ -38,6 +48,9 @@ class MinimalSensorDashboardApp {
     this.hasReceivedWebSocketData = false;
     this.lastPacketTimestamp = null;
     this.latestForecast = null;
+    this.autoRefreshIntervalMs = 10000; // 10-second auto-refresh (IoT Sensors page only)
+    this.autoRefreshTimerId = null;
+    this.isRefreshing = false;
   }
 
   async init() {
@@ -48,8 +61,34 @@ class MinimalSensorDashboardApp {
     this.initFirebase();
     this.render12hStats();
     this.fetchHardwareForecast();
+    this.startAutoRefresh();
 
     if (window.lucide) window.lucide.createIcons();
+  }
+
+  startAutoRefresh() {
+    if (this.autoRefreshTimerId) {
+      clearInterval(this.autoRefreshTimerId);
+    }
+
+    this.autoRefreshTimerId = setInterval(() => {
+      if (!document.hidden) {
+        this.triggerRestFallback();
+      }
+    }, this.autoRefreshIntervalMs);
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) {
+        this.triggerRestFallback();
+      }
+    });
+
+    window.addEventListener('beforeunload', () => {
+      if (this.autoRefreshTimerId) {
+        clearInterval(this.autoRefreshTimerId);
+        this.autoRefreshTimerId = null;
+      }
+    });
   }
 
   // Load actual readings persisted across the 12-hour window
@@ -60,7 +99,19 @@ class MinimalSensorDashboardApp {
       const parsed = JSON.parse(raw);
       if (!Array.isArray(parsed)) return [];
       const cutoff = Date.now() - TWELVE_HOURS_MS;
-      return parsed.filter(item => item && typeof item.timestamp === 'number' && item.timestamp >= cutoff);
+      return parsed
+        .filter(item => item && typeof item.timestamp === 'number' && item.timestamp >= cutoff)
+        .map(item => {
+          const rainRaw = parseDigitalBit(item.rainRaw, 0);
+          const mq2Raw = parseDigitalBit(item.mq2Raw, 1);
+          return {
+            ...item,
+            rainRaw,
+            isRaining: rainRaw === 1, // Verified hardware: 0 = Dry/Clear, 1 = Rain Detected
+            mq2Raw,
+            isGasAlert: mq2Raw === 0  // Verified hardware (active-LOW DO): 1 = Safe, 0 = Gas/Smoke Alert
+          };
+        });
     } catch (e) {
       return [];
     }
@@ -157,17 +208,7 @@ class MinimalSensorDashboardApp {
         this.updateConnectionStatus(snap.val() === true);
       });
 
-      // Immediate snapshot read
-      get(ref(this.db, '/')).then((snapshot) => {
-        if (snapshot.exists()) {
-          this.hasReceivedWebSocketData = true;
-          this.handleIncomingData(snapshot.val(), 'Direct Snapshot');
-        }
-      }).catch(() => {
-        this.triggerRestFallback();
-      });
-
-      // Real-time listener on /smartcity (ESP8266 node)
+      // Real-time listener on /smartcity (ESP8266 node) — fires immediately with current value and on every live change
       const smartcityRef = ref(this.db, 'smartcity');
       onValue(smartcityRef, (snapshot) => {
         if (snapshot.exists()) {
@@ -191,34 +232,40 @@ class MinimalSensorDashboardApp {
   }
 
   async triggerRestFallback() {
+    if (this.isRefreshing) return;
+    this.isRefreshing = true;
     try {
-      const localRes = await fetch('/api/sensors', { cache: 'no-store' });
-      if (localRes.ok) {
-        const localData = await localRes.json();
-        if (localData?.raw) {
-          this.handleIncomingData(localData.raw, 'Live Connected');
-          this.updateConnectionStatus(true);
-          return;
-        } else if (localData?.sensors) {
-          this.handleIncomingData({ smartcity: localData.sensors }, 'Live Connected');
-          this.updateConnectionStatus(true);
-          return;
+      try {
+        const localRes = await fetch('/api/sensors', { cache: 'no-store' });
+        if (localRes.ok) {
+          const localData = await localRes.json();
+          if (localData?.raw) {
+            this.handleIncomingData(localData.raw, 'Live Connected');
+            this.updateConnectionStatus(true);
+            return;
+          } else if (localData?.sensors) {
+            this.handleIncomingData({ smartcity: localData.sensors }, 'Live Connected');
+            this.updateConnectionStatus(true);
+            return;
+          }
         }
-      }
-    } catch (e) {}
+      } catch (e) {}
 
-    // Fallback to /api/dashboard-data
-    try {
-      const dashRes = await fetch('/api/dashboard-data', { cache: 'no-store' });
-      if (dashRes.ok) {
-        const dashData = await dashRes.json();
-        if (dashData?.firebaseSensor) {
-          this.handleIncomingData({ smartcity: dashData.firebaseSensor }, 'Live Connected');
-          this.updateConnectionStatus(true);
+      // Fallback to /api/dashboard-data
+      try {
+        const dashRes = await fetch('/api/dashboard-data', { cache: 'no-store' });
+        if (dashRes.ok) {
+          const dashData = await dashRes.json();
+          if (dashData?.firebaseSensor) {
+            this.handleIncomingData({ smartcity: dashData.firebaseSensor }, 'Live Connected');
+            this.updateConnectionStatus(true);
+          }
         }
+      } catch (e) {
+        this.updateConnectionStatus(false);
       }
-    } catch (e) {
-      this.updateConnectionStatus(false);
+    } finally {
+      this.isRefreshing = false;
     }
   }
 
@@ -251,25 +298,27 @@ class MinimalSensorDashboardApp {
       humidity = parseFloat(sensor.humidity.value);
     }
 
-    // 3. Rain Sensor (DO: 0 = Water/Wet, 1 = Dry)
-    let rainRaw = 1;
+    // 3. Rain Sensor (/smartcity/Rain/value: 0 = Dry / Clear, 1 = Rain Detected)
+    let rainRawInput = undefined;
     if (smartcity.Rain?.value !== undefined) {
-      rainRaw = parseInt(smartcity.Rain.value, 10);
+      rainRawInput = smartcity.Rain.value;
     } else if (smartcity.rain?.value !== undefined) {
-      rainRaw = parseInt(smartcity.rain.value, 10);
+      rainRawInput = smartcity.rain.value;
     } else if (rawPayload.rain !== undefined) {
-      rainRaw = typeof rawPayload.rain === 'object' ? parseInt(rawPayload.rain.value ?? 1, 10) : parseInt(rawPayload.rain, 10);
+      rainRawInput = typeof rawPayload.rain === 'object' ? rawPayload.rain?.value : rawPayload.rain;
     }
+    const rainRaw = parseDigitalBit(rainRawInput, 0);
 
-    // 4. Gas Sensor (DO: 0 = Alert, 1 = Safe Ambient)
-    let mq2Raw = 1;
+    // 4. MQ-2 Gas Sensor (/smartcity/MQ2/value: active-LOW DO -> 1 = Safe / Clean Air, 0 = Gas / Smoke Alert)
+    let mq2RawInput = undefined;
     if (smartcity.MQ2?.value !== undefined) {
-      mq2Raw = parseInt(smartcity.MQ2.value, 10);
+      mq2RawInput = smartcity.MQ2.value;
     } else if (smartcity.gas?.value !== undefined) {
-      mq2Raw = parseInt(smartcity.gas.value, 10);
+      mq2RawInput = smartcity.gas.value;
     } else if (rawPayload.gas !== undefined) {
-      mq2Raw = typeof rawPayload.gas === 'object' ? parseInt(rawPayload.gas.value ?? 1, 10) : parseInt(rawPayload.gas, 10);
+      mq2RawInput = typeof rawPayload.gas === 'object' ? rawPayload.gas?.value : rawPayload.gas;
     }
+    const mq2Raw = parseDigitalBit(mq2RawInput, 1);
 
     const timestamp = Date.now();
     this.lastPacketTimestamp = timestamp;
@@ -291,10 +340,10 @@ class MinimalSensorDashboardApp {
     const currentRecord = {
       temperature: temp,
       humidity: humidity,
-      rainRaw: isNaN(rainRaw) ? 1 : rainRaw,
-      isRaining: rainRaw === 0,
-      mq2Raw: isNaN(mq2Raw) ? 1 : mq2Raw,
-      isGasAlert: mq2Raw === 0,
+      rainRaw,
+      isRaining: rainRaw === 1, // 0 = Dry / Clear, 1 = Rain Detected
+      mq2Raw,
+      isGasAlert: mq2Raw === 0, // Active-LOW DO: 1 = Safe / Clean Air, 0 = Gas / Smoke Alert
       heatIndex: heatIndex,
       timestamp: timestamp
     };
@@ -386,10 +435,12 @@ class MinimalSensorDashboardApp {
         gasBadgeEl.textContent = 'Gas Alert!';
         gasBadgeEl.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-300 border border-rose-500/40 animate-pulse';
       }
-      if (gasTitleEl) gasTitleEl.textContent = 'Hazardous Gas Detected';
-      if (gasDescEl) gasDescEl.textContent = 'Threshold breached on sensor';
-      if (gasIconBox) gasIconBox.className = 'p-2 rounded-xl bg-rose-500/20 text-rose-400 border border-rose-500/30';
-      if (gasIcon) gasIcon.setAttribute('data-lucide', 'alert-triangle');
+      if (gasTitleEl) gasTitleEl.textContent = 'Gas / Smoke Alert';
+      if (gasDescEl) gasDescEl.textContent = 'Active-low DO triggered (raw 0)';
+      if (gasIconBox) {
+        gasIconBox.className = 'p-1.5 rounded-lg bg-rose-500/20 text-rose-400 border border-rose-500/30 shrink-0';
+        gasIconBox.innerHTML = '<i id="gasIcon" data-lucide="alert-triangle" class="w-4 h-4" aria-hidden="true"></i>';
+      }
       if (gasRangeBar) gasRangeBar.style.width = '100%';
     } else {
       if (gasBadgeEl) {
@@ -397,29 +448,32 @@ class MinimalSensorDashboardApp {
         gasBadgeEl.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
       }
       if (gasTitleEl) gasTitleEl.textContent = 'Nominal / Clean Air';
-      if (gasDescEl) gasDescEl.textContent = 'Gases well below threshold limits';
-      if (gasIconBox) gasIconBox.className = 'p-2 rounded-xl bg-emerald-500/15 text-emerald-400 border border-emerald-500/20';
-      if (gasIcon) gasIcon.setAttribute('data-lucide', 'shield-check');
+      if (gasDescEl) gasDescEl.textContent = 'Safe ambient level (raw 1)';
+      if (gasIconBox) {
+        gasIconBox.className = 'p-1.5 rounded-lg bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 shrink-0';
+        gasIconBox.innerHTML = '<i id="gasIcon" data-lucide="shield-check" class="w-4 h-4" aria-hidden="true"></i>';
+      }
       if (gasRangeBar) gasRangeBar.style.width = '15%';
     }
 
-    // 4. Rain Card
+    // 4. Rain Card (/smartcity/Rain/value: 0 = Dry / Clear, 1 = Rain Detected)
     const rainBadgeEl = document.getElementById('rainStatusBadge');
     const rainTitleEl = document.getElementById('rainValueTitle');
     const rainDescEl = document.getElementById('rainValueDesc');
     const rainIconBox = document.getElementById('rainIconBox');
-    const rainIcon = document.getElementById('rainIcon');
     const rainRangeBar = document.getElementById('rainRangeBar');
 
     if (r.isRaining) {
       if (rainBadgeEl) {
-        rainBadgeEl.textContent = 'Precipitation Alert';
+        rainBadgeEl.textContent = 'Rain Alert';
         rainBadgeEl.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-cyan-500/20 text-cyan-300 border border-cyan-500/40 animate-pulse';
       }
-      if (rainTitleEl) rainTitleEl.textContent = 'Precipitation Active';
-      if (rainDescEl) rainDescEl.textContent = 'Moisture detected on physical surface';
-      if (rainIconBox) rainIconBox.className = 'p-2 rounded-xl bg-cyan-500/20 text-cyan-400 border border-cyan-500/30';
-      if (rainIcon) rainIcon.setAttribute('data-lucide', 'cloud-rain');
+      if (rainTitleEl) rainTitleEl.textContent = 'Rain Detected';
+      if (rainDescEl) rainDescEl.textContent = 'Moisture detected on physical surface (raw 1)';
+      if (rainIconBox) {
+        rainIconBox.className = 'p-1.5 rounded-lg bg-cyan-500/20 text-cyan-400 border border-cyan-500/30 shrink-0';
+        rainIconBox.innerHTML = '<i id="rainIcon" data-lucide="cloud-rain" class="w-4 h-4" aria-hidden="true"></i>';
+      }
       if (rainRangeBar) rainRangeBar.style.width = '100%';
     } else {
       if (rainBadgeEl) {
@@ -427,9 +481,11 @@ class MinimalSensorDashboardApp {
         rainBadgeEl.className = 'text-[10px] font-semibold px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/30';
       }
       if (rainTitleEl) rainTitleEl.textContent = 'Clear & Dry';
-      if (rainDescEl) rainDescEl.textContent = 'Zero precipitation detected on plate';
-      if (rainIconBox) rainIconBox.className = 'p-2 rounded-xl bg-amber-500/15 text-amber-400 border border-amber-500/20';
-      if (rainIcon) rainIcon.setAttribute('data-lucide', 'sun');
+      if (rainDescEl) rainDescEl.textContent = 'Zero precipitation detected on plate (raw 0)';
+      if (rainIconBox) {
+        rainIconBox.className = 'p-1.5 rounded-lg bg-amber-500/15 text-amber-400 border border-amber-500/20 shrink-0';
+        rainIconBox.innerHTML = '<i id="rainIcon" data-lucide="sun" class="w-4 h-4" aria-hidden="true"></i>';
+      }
       if (rainRangeBar) rainRangeBar.style.width = '5%';
     }
 
@@ -685,6 +741,9 @@ class MinimalSensorDashboardApp {
       ];
 
       this.chart.options.scales.yLeft.display = true;
+      this.chart.options.scales.yLeft.min = undefined;
+      this.chart.options.scales.yLeft.max = undefined;
+      this.chart.options.scales.yLeft.ticks.stepSize = undefined;
       this.chart.options.scales.yLeft.ticks.color = '#f43f5e';
       this.chart.options.scales.yLeft.ticks.callback = (v) => `${v}${this.isFahrenheit ? '°F' : '°C'}`;
 
@@ -693,17 +752,22 @@ class MinimalSensorDashboardApp {
       this.chart.options.scales.yRight.max = 100;
       this.chart.options.scales.yRight.ticks.color = '#38bdf8';
       this.chart.options.scales.yRight.ticks.callback = (v) => `${v}%`;
+      if (this.chart.options.plugins?.tooltip) {
+        this.chart.options.plugins.tooltip.callbacks = {};
+      }
 
     } else if (activeTab === 'gas') {
+      // Inverted from raw active-LOW MQ-2 DO (raw 1 = Safe -> 0; raw 0 = Alert -> 1)
       const gasLevels = records.map(r => r.isGasAlert ? 1 : 0);
+      const hasAlert = gasLevels.some(v => v === 1);
 
       this.chart.data.labels = labels;
       this.chart.data.datasets = [
         {
-          label: 'Gas Safety State (0=Safe, 1=Alert)',
+          label: 'Gas Safety State (0=Safe, 1=Alert • MQ-2 raw: 1=Safe, 0=Alert)',
           data: gasLevels,
-          borderColor: '#10b981',
-          backgroundColor: 'rgba(16, 185, 129, 0.1)',
+          borderColor: hasAlert ? '#f43f5e' : '#10b981',
+          backgroundColor: hasAlert ? 'rgba(244, 63, 94, 0.12)' : 'rgba(16, 185, 129, 0.10)',
           borderWidth: 2.5,
           pointRadius: 4,
           stepped: true,
@@ -713,11 +777,22 @@ class MinimalSensorDashboardApp {
       ];
 
       this.chart.options.scales.yLeft.display = true;
-      this.chart.options.scales.yLeft.ticks.color = '#10b981';
-      this.chart.options.scales.yLeft.ticks.callback = (v) => v === 0 ? 'Safe' : 'Alert';
+      this.chart.options.scales.yLeft.min = 0;
+      this.chart.options.scales.yLeft.max = 1;
+      this.chart.options.scales.yLeft.ticks.stepSize = 1;
+      this.chart.options.scales.yLeft.ticks.color = hasAlert ? '#f43f5e' : '#10b981';
+      this.chart.options.scales.yLeft.ticks.callback = (v) => v === 0 ? 'Safe' : (v === 1 ? 'Alert' : '');
       this.chart.options.scales.yRight.display = false;
+      if (this.chart.options.plugins?.tooltip) {
+        this.chart.options.plugins.tooltip.callbacks = {
+          label: (ctx) => ctx.parsed.y === 1
+            ? 'Gas / Smoke Alert (MQ-2 raw DO: 0)'
+            : 'Safe / Clean Air (MQ-2 raw DO: 1)'
+        };
+      }
 
     } else if (activeTab === 'rain') {
+      // Matches verified hardware directly (0 = Dry/Clear, 1 = Rain Detected)
       const rainLevels = records.map(r => r.isRaining ? 1 : 0);
 
       this.chart.data.labels = labels;
@@ -726,7 +801,7 @@ class MinimalSensorDashboardApp {
           label: 'Precipitation State (0=Dry, 1=Rain)',
           data: rainLevels,
           borderColor: '#06b6d4',
-          backgroundColor: 'rgba(6, 182, 212, 0.1)',
+          backgroundColor: 'rgba(6, 182, 212, 0.12)',
           borderWidth: 2.5,
           pointRadius: 4,
           stepped: true,
@@ -736,9 +811,19 @@ class MinimalSensorDashboardApp {
       ];
 
       this.chart.options.scales.yLeft.display = true;
+      this.chart.options.scales.yLeft.min = 0;
+      this.chart.options.scales.yLeft.max = 1;
+      this.chart.options.scales.yLeft.ticks.stepSize = 1;
       this.chart.options.scales.yLeft.ticks.color = '#06b6d4';
-      this.chart.options.scales.yLeft.ticks.callback = (v) => v === 0 ? 'Dry' : 'Wet';
+      this.chart.options.scales.yLeft.ticks.callback = (v) => v === 0 ? 'Dry' : (v === 1 ? 'Rain' : '');
       this.chart.options.scales.yRight.display = false;
+      if (this.chart.options.plugins?.tooltip) {
+        this.chart.options.plugins.tooltip.callbacks = {
+          label: (ctx) => ctx.parsed.y === 1
+            ? 'Rain Detected (Rain raw: 1)'
+            : 'Clear & Dry (Rain raw: 0)'
+        };
+      }
     }
 
     this.chart.update('none');

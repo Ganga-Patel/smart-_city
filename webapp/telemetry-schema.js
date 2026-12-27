@@ -75,14 +75,16 @@ function normalizeTelemetryPacket(raw = {}, defaults = {}) {
     47.0
   );
 
-  // Rain: active-low digital DO (0 = raining, 1 = dry)
-  const rainRawVal = sObj.rainRaw ?? legacySmartcity?.Rain?.value ?? src.rainRaw ?? 1;
-  const rainRaw = parseInt(rainRawVal, 10) === 0 ? 0 : 1;
-  const rainDetected = typeof sObj.rainDetected === 'boolean' ? sObj.rainDetected : (rainRaw === 0);
+  // Rain: verified hardware active-HIGH digital DO (0 = dry/clear, 1 = rain detected)
+  const rainRawVal = sObj.rainRaw ?? legacySmartcity?.Rain?.value ?? src.rainRaw ?? 0;
+  const rainNum = rainRawVal === true ? 1 : (rainRawVal === false ? 0 : Number(rainRawVal));
+  const rainRaw = Number.isFinite(rainNum) ? (rainNum === 0 ? 0 : 1) : 0;
+  const rainDetected = typeof sObj.rainDetected === 'boolean' ? sObj.rainDetected : (rainRaw === 1);
 
   // MQ-2: active-low digital DO (0 = gas alert, 1 = safe); also accepts analog PPM (>1)
   const mq2RawInput = sObj.mq2Raw ?? legacySmartcity?.MQ2?.value ?? src.mq2Raw ?? 1;
-  const mq2Num = Number.isFinite(Number(mq2RawInput)) ? Number(mq2RawInput) : 1;
+  const mq2Coerced = mq2RawInput === true ? 1 : (mq2RawInput === false ? 0 : Number(mq2RawInput));
+  const mq2Num = Number.isFinite(mq2Coerced) ? mq2Coerced : 1;
   const isDigital = mq2Num === 0 || mq2Num === 1;
   const gasAlert = typeof sObj.gasAlert === 'boolean'
     ? sObj.gasAlert

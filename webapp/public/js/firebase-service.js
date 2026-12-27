@@ -75,17 +75,19 @@ export class FirebaseService {
         if (raw.DHT22.humidity !== undefined) normalized.humidity = parseFloat(raw.DHT22.humidity);
       }
 
-      // Rain sensor (0 = rain detected / closed circuit, 1 = dry)
+      // Rain sensor (verified hardware: 0 = dry/clear, 1 = rain detected)
       if (raw.Rain) {
-        const val = parseInt(raw.Rain.value);
-        normalized.rainRaw = isNaN(val) ? 1 : val;
-        normalized.rainDetected = (normalized.rainRaw === 0);
+        const rv = raw.Rain.value;
+        const val = rv === true ? 1 : (rv === false ? 0 : Number(rv));
+        normalized.rainRaw = Number.isFinite(val) ? (val === 0 ? 0 : 1) : 0;
+        normalized.rainDetected = (normalized.rainRaw === 1);
       }
 
-      // MQ2 Gas sensor (active LOW: 0 = gas detected / 480 PPM, 1 = normal / 120 PPM)
+      // MQ2 Gas sensor (active-LOW DO: 0 = gas/smoke alert / 480 PPM, 1 = safe / 120 PPM)
       if (raw.MQ2) {
-        const val = parseInt(raw.MQ2.value);
-        normalized.gasRaw = isNaN(val) ? 1 : val;
+        const gv = raw.MQ2.value;
+        const val = gv === true ? 1 : (gv === false ? 0 : Number(gv));
+        normalized.gasRaw = Number.isFinite(val) ? val : 1;
         // If digital 0/1, convert to representative PPM scale (active LOW)
         normalized.gasPpm = normalized.gasRaw <= 1 ? (normalized.gasRaw === 0 ? 480 : 120) : normalized.gasRaw;
         normalized.gasAlert = normalized.gasPpm >= 300 || normalized.gasRaw === 0;
