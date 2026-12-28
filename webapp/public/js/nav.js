@@ -48,6 +48,22 @@ const PAGE_META = {
   }
 };
 
+// Capture install prompt as early as possible (before DOMContentLoaded)
+window.addEventListener('beforeinstallprompt', (e) => {
+  e.preventDefault();
+  window.deferredInstallPrompt = e;
+  if (typeof window.__syncPwaInstallButtons === 'function') {
+    window.__syncPwaInstallButtons(true);
+  }
+});
+
+window.addEventListener('appinstalled', () => {
+  window.deferredInstallPrompt = null;
+  if (typeof window.__syncPwaInstallButtons === 'function') {
+    window.__syncPwaInstallButtons(false);
+  }
+});
+
 function renderSharedNav() {
   const activePage = document.body.dataset.page || 'overview';
   const meta = PAGE_META[activePage] || PAGE_META.overview;
@@ -88,7 +104,7 @@ function renderSharedNav() {
           <div class="brand-logo-img shrink-0 !w-9 !h-9 !rounded-lg" aria-hidden="true"></div>
           <div class="min-w-0">
             <div class="flex items-center gap-2 min-w-0">
-              <h1 class="text-base sm:text-lg font-bold tracking-tight sc-text truncate">
+              <h1 class="text-sm sm:text-lg font-bold tracking-tight sc-text truncate">
                 ${meta.title}
               </h1>
               ${!isSensorPage ? `
@@ -108,9 +124,9 @@ function renderSharedNav() {
         <!-- Right Controls -->
         <div class="flex items-center gap-2 shrink-0">
           ${!isSensorPage ? `
-          <span class="sc-status-pill sc-status-pill--neutral" title="Manual refresh mode — click refresh to pull latest data">
+          <span class="hidden sm:inline-flex sc-status-pill sc-status-pill--neutral" title="Manual refresh mode — click refresh to pull latest data">
             <i data-lucide="radio" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
-            <span class="hidden sm:inline">Manual</span>
+            <span>Manual</span>
           </span>
           <div class="hidden lg:flex items-center gap-1.5 sc-timestamp-chip" title="Last successful data refresh">
             <i data-lucide="clock" class="w-3.5 h-3.5 shrink-0 sc-text-muted" aria-hidden="true"></i>
@@ -257,6 +273,12 @@ function renderSharedNav() {
       if (btn) btn.classList.toggle('hidden', !show);
     });
   };
+  window.__syncPwaInstallButtons = (show) => {
+    const standalone =
+      window.matchMedia('(display-mode: standalone)').matches ||
+      window.navigator.standalone === true;
+    syncInstallButtons(show && !standalone);
+  };
 
   const triggerInstall = async () => {
     const promptEvt = window.deferredInstallPrompt;
@@ -274,23 +296,9 @@ function renderSharedNav() {
     if (btn) btn.addEventListener('click', triggerInstall);
   });
 
-  const isStandalone =
-    window.matchMedia('(display-mode: standalone)').matches ||
-    window.navigator.standalone === true;
-  if (window.deferredInstallPrompt && !isStandalone) {
-    syncInstallButtons(true);
+  if (window.deferredInstallPrompt) {
+    window.__syncPwaInstallButtons(true);
   }
-
-  window.addEventListener('beforeinstallprompt', (e) => {
-    e.preventDefault();
-    window.deferredInstallPrompt = e;
-    if (!isStandalone) syncInstallButtons(true);
-  });
-
-  window.addEventListener('appinstalled', () => {
-    window.deferredInstallPrompt = null;
-    syncInstallButtons(false);
-  });
 
   if (window.lucide) window.lucide.createIcons();
 }

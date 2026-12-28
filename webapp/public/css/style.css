@@ -1082,9 +1082,10 @@ html.light-theme ::-webkit-scrollbar-thumb:hover { background: #94a3b8; }
   z-index: 15 !important;
 }
 
-/* Base dark popup card */
+/* Crisp popup width that never overflows mobile viewports */
 .sc-popup-card {
-  min-width: 230px;
+  min-width: min(230px, 78vw);
+  max-width: calc(100vw - 48px);
   font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
   background: #0f172a;
   color: #e2e8f0;
@@ -2063,6 +2064,154 @@ main#mainContent {
   }
   a, button {
     touch-action: manipulation;
+  }
+}
+
+/* ========================================================================= */
+/* COMPREHENSIVE MOBILE RESPONSIVENESS (<= 768px)                            */
+/* Prevents zoomed-out desktop layout & horizontal overflow on phones while  */
+/* keeping desktop/laptop (>= 769px) design completely unchanged.            */
+/* ========================================================================= */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+img,
+video,
+canvas,
+iframe {
+  max-width: 100%;
+}
+
+@media (max-width: 768px) {
+  html,
+  body {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+  }
+
+  main,
+  main#mainContent {
+    width: 100%;
+    max-width: 100%;
+    overflow-x: clip;
+    padding-top: 1rem;
+    padding-bottom: 1.25rem;
+  }
+
+  /* Ensure flex/grid children can shrink inside phone width */
+  section,
+  .sc-panel,
+  .sc-subpanel,
+  .sc-kpi-card,
+  .sc-details,
+  .sc-module-link {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  /* Comfortable mobile card padding */
+  .sc-panel {
+    padding: 1rem !important;
+  }
+
+  .sc-subpanel {
+    padding: 0.75rem !important;
+  }
+
+  /* KPI Strip: crisp 2-col cards with stacked label/badge so nothing overflows */
+  .sc-kpi-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 0.625rem !important;
+  }
+
+  .sc-kpi-card {
+    padding: 0.875rem !important;
+    gap: 0.375rem !important;
+  }
+
+  .sc-kpi-card > div:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.375rem;
+  }
+
+  .sc-kpi-value {
+    font-size: 1.5rem !important;
+    line-height: 1.15 !important;
+  }
+
+  .sc-kpi-unit {
+    font-size: 0.75rem !important;
+  }
+
+  /* Alert banner stacks cleanly on mobile */
+  .sc-alert-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 0.75rem 0.875rem;
+    font-size: 0.8125rem;
+    overflow-wrap: anywhere;
+  }
+
+  /* Badges & chips never force horizontal page width */
+  .sc-badge,
+  .sc-chip,
+  .sc-status-pill {
+    max-width: 100%;
+    white-space: normal;
+    line-height: 1.25;
+  }
+
+  /* Touch-friendly controls (minimum 44px height) */
+  button,
+  .sc-btn,
+  .sc-search-chip,
+  .sc-icon-btn,
+  select,
+  input[type="text"],
+  input[type="search"] {
+    min-height: 44px;
+  }
+
+  .sc-toolbar-group,
+  .sc-sim-zone {
+    width: 100%;
+    max-width: 100%;
+    justify-content: flex-start;
+  }
+
+  /* Clean mobile table container scroll without widening page */
+  .overflow-x-auto {
+    max-width: 100%;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  /* Footer stacks cleanly */
+  .sc-footer-inner {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 1rem !important;
+    gap: 0.75rem !important;
+  }
+
+  /* Readable mobile base text */
+  body {
+    font-size: 14px;
+  }
+
+  .smartcity-selected-marker {
+    min-width: min(140px, 60vw);
+    max-width: calc(100vw - 48px);
+  }
+}
+
+@media (max-width: 360px) {
+  .sc-kpi-grid {
+    grid-template-columns: minmax(0, 1fr) !important;
   }
 }
 

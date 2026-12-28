@@ -82,7 +82,7 @@ export class SmartCityTransitLayer {
     const st = this.getBusStyle(v);
     const shortId = escapeHtml(v.vehicleId);
     return `
-      <div class="sc-popup-card" style="min-width:240px;border-color:${st.color}88;">
+      <div class="sc-popup-card" style="min-width:min(240px,78vw);max-width:calc(100vw - 48px);border-color:${st.color}88;">
         <div class="sc-popup-header">
           <span class="sc-popup-title">🚌 ${shortId} &bull; ${escapeHtml(v.routeId)}</span>
           <span style="font-size:10px;font-weight:700;padding:2px 6px;border-radius:999px;background:${st.badgeBg};color:${st.color};border:1px solid ${st.color}66;">${st.label}</span>
