@@ -1,6 +1,7 @@
 {
   "name": "Smart City Command Center",
   "short_name": "SmartCity",
+  "id": "/",
   "description": "Real-time weather, air quality, traffic, public transit, parking, emergency SOS, security, and IoT sensor telemetry.",
   "start_url": "/",
   "scope": "/",

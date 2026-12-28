@@ -128,6 +128,15 @@ function renderSharedNav() {
             <span>Updated <b id="lastUpdatedText" class="sc-tabular sc-text">--:--:--</b></span>
           </div>`}
 
+          <button id="pwaInstallBtn"
+                  type="button"
+                  title="Install SmartCity app"
+                  aria-label="Install SmartCity app"
+                  class="hidden sc-btn sc-btn--primary min-h-[40px] py-1.5 px-2.5 text-xs">
+            <i data-lucide="download" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+            <span class="hidden sm:inline">Install</span>
+          </button>
+
           <button id="themeToggleBtn"
                   type="button"
                   title="Toggle light or dark theme"
@@ -175,6 +184,12 @@ function renderSharedNav() {
       <!-- Mobile Dropdown Navigation Drawer -->
       <nav id="mobileNavDrawer" aria-label="Mobile navigation" class="hidden md:hidden sc-mobile-drawer px-4 py-3 space-y-1">
         ${mobileLinks}
+        <button id="pwaInstallBtnMobile"
+                type="button"
+                class="hidden sc-btn sc-btn--primary w-full mt-2 min-h-[44px] justify-center">
+          <i data-lucide="download" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+          <span>Install App on Home Screen</span>
+        </button>
       </nav>
     </header>
   `;
@@ -235,6 +250,48 @@ function renderSharedNav() {
     });
   }
 
+  // Wire native 1-tap Install App prompt when the browser allows install
+  const syncInstallButtons = (show) => {
+    ['pwaInstallBtn', 'pwaInstallBtnMobile'].forEach((id) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.classList.toggle('hidden', !show);
+    });
+  };
+
+  const triggerInstall = async () => {
+    const promptEvt = window.deferredInstallPrompt;
+    if (!promptEvt) return;
+    promptEvt.prompt();
+    try {
+      await promptEvt.userChoice;
+    } catch (_) {}
+    window.deferredInstallPrompt = null;
+    syncInstallButtons(false);
+  };
+
+  ['pwaInstallBtn', 'pwaInstallBtnMobile'].forEach((id) => {
+    const btn = document.getElementById(id);
+    if (btn) btn.addEventListener('click', triggerInstall);
+  });
+
+  const isStandalone =
+    window.matchMedia('(display-mode: standalone)').matches ||
+    window.navigator.standalone === true;
+  if (window.deferredInstallPrompt && !isStandalone) {
+    syncInstallButtons(true);
+  }
+
+  window.addEventListener('beforeinstallprompt', (e) => {
+    e.preventDefault();
+    window.deferredInstallPrompt = e;
+    if (!isStandalone) syncInstallButtons(true);
+  });
+
+  window.addEventListener('appinstalled', () => {
+    window.deferredInstallPrompt = null;
+    syncInstallButtons(false);
+  });
+
   if (window.lucide) window.lucide.createIcons();
 }
 
@@ -252,11 +309,6 @@ function registerPwaServiceWorker() {
     navigator.serviceWorker
       .register('/sw.js', { scope: '/' })
       .catch((err) => console.warn('[PWA] Service worker registration skipped:', err?.message));
-  });
-
-  // Stash install prompt so an optional install button can trigger it later
-  window.addEventListener('beforeinstallprompt', (e) => {
-    window.deferredInstallPrompt = e;
   });
 }
 
