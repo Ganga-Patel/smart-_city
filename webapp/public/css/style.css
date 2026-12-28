@@ -2014,6 +2014,59 @@ html.light-theme #healthHazardBanner button:hover {
 }
 
 /* ========================================================================= */
+/* PWA STANDALONE & SAFE-AREA INSETS (iOS Notch / Android Gesture Bar)       */
+/* ========================================================================= */
+.sc-header {
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+main#mainContent {
+  padding-left: max(1rem, env(safe-area-inset-left, 0px));
+  padding-right: max(1rem, env(safe-area-inset-right, 0px));
+}
+
+@media (min-width: 640px) {
+  main#mainContent {
+    padding-left: max(1.5rem, env(safe-area-inset-left, 0px));
+    padding-right: max(1.5rem, env(safe-area-inset-right, 0px));
+  }
+}
+
+.sc-footer {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+@media (max-width: 767px) {
+  /* Prevent accidental iOS zoom when tapping inputs or dropdowns */
+  input[type="text"],
+  input[type="search"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+
+  /* Respect home indicator on mobile map bottom sheet */
+  #urbanMapTopLeftHUD {
+    bottom: max(8px, env(safe-area-inset-bottom, 8px)) !important;
+  }
+}
+
+/* Prevent unintended rubber-band pull in installed standalone app */
+@media (display-mode: standalone) {
+  body {
+    overscroll-behavior-y: contain;
+    -webkit-tap-highlight-color: transparent;
+  }
+  a, button {
+    touch-action: manipulation;
+  }
+}
+
+/* ========================================================================= */
 /* LIVE MAP: GROUPED TOOLBAR & MOBILE BOTTOM-SHEET HUD                       */
 /* Keeps all map-layers.js hooks intact while freeing the map on 375px.      */
 /* ========================================================================= */

@@ -146,6 +146,8 @@ class MinimalSensorDashboardApp {
       }
       localStorage.setItem('smartcity_theme', light ? 'light' : 'dark');
       localStorage.setItem('theme', light ? 'light' : 'dark');
+      const themeMeta = document.querySelector('meta[name="theme-color"]');
+      if (themeMeta) themeMeta.setAttribute('content', light ? '#ffffff' : '#0b1120');
       this.applyChartTheme(light);
       if (window.lucide) window.lucide.createIcons();
     };

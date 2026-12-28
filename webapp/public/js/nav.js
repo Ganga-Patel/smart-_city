@@ -190,6 +190,7 @@ function renderSharedNav() {
     const applyTheme = (isLight) => {
       document.documentElement.classList.toggle('light-theme', isLight);
       document.documentElement.classList.toggle('dark', !isLight);
+      syncThemeColorMeta(isLight);
       if (themeIcon) themeIcon.setAttribute('data-lucide', isLight ? 'moon' : 'sun');
       if (themeBtn) themeBtn.setAttribute('aria-pressed', String(isLight));
       if (window.lucide) window.lucide.createIcons();
@@ -237,8 +238,42 @@ function renderSharedNav() {
   if (window.lucide) window.lucide.createIcons();
 }
 
+// Register PWA Service Worker safely across all 7 pages (HTTPS or localhost only)
+function registerPwaServiceWorker() {
+  if (!('serviceWorker' in navigator)) return;
+  const host = window.location.hostname;
+  const isSecure =
+    window.location.protocol === 'https:' ||
+    host === 'localhost' ||
+    host === '127.0.0.1';
+  if (!isSecure) return;
+
+  window.addEventListener('load', () => {
+    navigator.serviceWorker
+      .register('/sw.js', { scope: '/' })
+      .catch((err) => console.warn('[PWA] Service worker registration skipped:', err?.message));
+  });
+
+  // Stash install prompt so an optional install button can trigger it later
+  window.addEventListener('beforeinstallprompt', (e) => {
+    window.deferredInstallPrompt = e;
+  });
+}
+
+// Keep mobile browser chrome theme-color synced with Dark / Light theme
+function syncThemeColorMeta(isLight) {
+  const meta = document.querySelector('meta[name="theme-color"]');
+  if (meta) meta.setAttribute('content', isLight ? '#ffffff' : '#0b1120');
+}
+
 if (document.readyState === 'loading') {
-  document.addEventListener('DOMContentLoaded', renderSharedNav);
+  document.addEventListener('DOMContentLoaded', () => {
+    renderSharedNav();
+    syncThemeColorMeta(document.documentElement.classList.contains('light-theme'));
+  });
 } else {
   renderSharedNav();
+  syncThemeColorMeta(document.documentElement.classList.contains('light-theme'));
 }
+
+registerPwaServiceWorker();
