@@ -20,6 +20,7 @@ const FIREBASE_CONFIG = {
 
 const TWELVE_HOURS_MS = 12 * 60 * 60 * 1000;
 const STORAGE_KEY_12H = 'smartcity_sensor_12h_log';
+const STORAGE_KEY_DAILY = 'smartcity_sensor_daily_log';
 
 // Safe digital bit parser using Number(...) — handles numbers, numeric strings ("0"/"1"), and booleans
 function parseDigitalBit(rawVal, fallback) {
@@ -42,8 +43,11 @@ class MinimalSensorDashboardApp {
     // 12-Hour Rolling Buffer of Actual Readings
     this.historyBuffer = this.loadStored12hHistory();
 
-    // Chart.js instance
+    // Chart.js instances
     this.chart = null;
+    this.weeklyChart = null;
+    this.activeWeeklyMetric = 'both'; // 'both' | 'temperature' | 'humidity'
+    this.weeklyData = null;
 
     this.hasReceivedWebSocketData = false;
     this.lastPacketTimestamp = null;
@@ -58,9 +62,11 @@ class MinimalSensorDashboardApp {
     this.initTheme();
     this.bindControls();
     this.initChart();
+    this.initWeeklyChart();
     this.initFirebase();
     this.render12hStats();
     this.fetchHardwareForecast();
+    this.fetchWeeklyTrend();
     this.startAutoRefresh();
 
     if (window.lucide) window.lucide.createIcons();
@@ -186,6 +192,30 @@ class MinimalSensorDashboardApp {
       this.chart.options.plugins.tooltip.borderColor = tooltipBorder;
     }
     this.chart.update('none');
+
+    if (this.weeklyChart) {
+      if (this.weeklyChart.options.scales?.x) {
+        this.weeklyChart.options.scales.x.grid.color = gridColor;
+        this.weeklyChart.options.scales.x.ticks.color = tickColor;
+      }
+      if (this.weeklyChart.options.scales?.y) {
+        this.weeklyChart.options.scales.y.grid.color = gridColor;
+        this.weeklyChart.options.scales.y.ticks.color = tickColor;
+      }
+      if (this.weeklyChart.options.scales?.yRight) {
+        this.weeklyChart.options.scales.yRight.ticks.color = isLight ? '#0284c7' : '#38bdf8';
+      }
+      if (this.weeklyChart.options.plugins?.legend?.labels) {
+        this.weeklyChart.options.plugins.legend.labels.color = tickColor;
+      }
+      if (this.weeklyChart.options.plugins?.tooltip) {
+        this.weeklyChart.options.plugins.tooltip.backgroundColor = tooltipBg;
+        this.weeklyChart.options.plugins.tooltip.titleColor = tooltipTitle;
+        this.weeklyChart.options.plugins.tooltip.bodyColor = tooltipBody;
+        this.weeklyChart.options.plugins.tooltip.borderColor = tooltipBorder;
+      }
+      this.weeklyChart.update('none');
+    }
   }
 
   updateThemeIcon(isLight) {
@@ -350,9 +380,10 @@ class MinimalSensorDashboardApp {
       timestamp: timestamp
     };
 
-    // Append to 12-hour actual history buffer
+    // Append to 12-hour actual history buffer & daily sensor log
     this.historyBuffer.push(currentRecord);
     this.save12hHistory();
+    this.recordDailySensorSample(currentRecord);
 
     // Render live sensor cards
     this.renderLiveCards(currentRecord);
@@ -847,6 +878,7 @@ class MinimalSensorDashboardApp {
         this.render12hStats();
         this.update12hChart();
         if (this.latestForecast) this.renderHardwareForecast(this.latestForecast);
+        if (this.weeklyData) this.renderWeeklyChart();
       });
     }
 
@@ -895,6 +927,28 @@ class MinimalSensorDashboardApp {
     if (btnClimate) btnClimate.addEventListener('click', () => setTab('climate'));
     if (btnGas) btnGas.addEventListener('click', () => setTab('gas'));
     if (btnRain) btnRain.addEventListener('click', () => setTab('rain'));
+
+    // 7-Day Hardware Min/Max Metric Tabs (Combined, Temperature, Humidity)
+    const wBoth = document.getElementById('btnWeeklyBoth');
+    const wTemp = document.getElementById('btnWeeklyTemp');
+    const wHum = document.getElementById('btnWeeklyHum');
+    const setWeeklyTab = (metric) => {
+      this.activeWeeklyMetric = metric;
+      [wBoth, wTemp, wHum].forEach((b) => {
+        if (b) b.className = 'px-3 min-h-[36px] rounded-md text-slate-400 hover:text-white transition cursor-pointer';
+      });
+      if (metric === 'both' && wBoth) {
+        wBoth.className = 'px-3 min-h-[36px] rounded-md bg-sky-500/20 text-sky-300 font-bold transition cursor-pointer';
+      } else if (metric === 'temperature' && wTemp) {
+        wTemp.className = 'px-3 min-h-[36px] rounded-md bg-rose-500/20 text-rose-300 font-bold transition cursor-pointer';
+      } else if (metric === 'humidity' && wHum) {
+        wHum.className = 'px-3 min-h-[36px] rounded-md bg-sky-500/20 text-sky-300 font-bold transition cursor-pointer';
+      }
+      if (this.weeklyData) this.renderWeeklyChart();
+    };
+    if (wBoth) wBoth.addEventListener('click', () => setWeeklyTab('both'));
+    if (wTemp) wTemp.addEventListener('click', () => setWeeklyTab('temperature'));
+    if (wHum) wHum.addEventListener('click', () => setWeeklyTab('humidity'));
   }
 
   updateConnectionStatus(connected) {
@@ -956,6 +1010,393 @@ class MinimalSensorDashboardApp {
       const rmse = this.isFahrenheit ? (m.rmse * 1.8).toFixed(2) : m.rmse.toFixed(2);
       errEl.textContent = `${mae} / ${rmse} ${unit}`;
     }
+  }
+
+  // =========================================================================
+  // 8. LAST 7 DAYS HARDWARE MIN / MAX (TEMPERATURE & HUMIDITY ONLY)
+  // =========================================================================
+  initWeeklyChart() {
+    const canvas = document.getElementById('weeklyTrendChartCanvas');
+    if (!canvas) return;
+    const isLight = document.documentElement.classList.contains('light-theme');
+    const gridColor = isLight ? 'rgba(15, 23, 42, 0.08)' : 'rgba(255, 255, 255, 0.06)';
+    const tickColor = isLight ? '#475569' : '#94a3b8';
+
+    this.weeklyChart = new Chart(canvas.getContext('2d'), {
+      type: 'line',
+      data: { labels: [], datasets: [] },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: {
+            display: true,
+            position: 'top',
+            align: 'end',
+            labels: {
+              color: tickColor,
+              usePointStyle: true,
+              boxWidth: 8,
+              font: { size: 11, family: 'Inter, sans-serif' }
+            }
+          },
+          tooltip: {
+            backgroundColor: isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(15, 23, 42, 0.96)',
+            titleColor: isLight ? '#0f172a' : '#f1f5f9',
+            bodyColor: isLight ? '#334155' : '#cbd5e1',
+            borderColor: isLight ? '#cbd5e1' : 'rgba(148, 163, 184, 0.25)',
+            borderWidth: 1,
+            padding: 10,
+            usePointStyle: true
+          }
+        },
+        scales: {
+          x: {
+            grid: { color: gridColor, drawBorder: false },
+            ticks: { color: tickColor, font: { size: 10, family: 'JetBrains Mono' }, maxRotation: 0 }
+          },
+          y: {
+            type: 'linear',
+            position: 'left',
+            grid: { color: gridColor, drawBorder: false },
+            ticks: { color: tickColor, font: { size: 10, family: 'JetBrains Mono' } }
+          },
+          yRight: {
+            type: 'linear',
+            position: 'right',
+            display: false,
+            min: 0,
+            max: 100,
+            grid: { drawOnChartArea: false },
+            ticks: { color: isLight ? '#0284c7' : '#38bdf8', font: { size: 10, family: 'JetBrains Mono' }, callback: (v) => `${v}%` }
+          }
+        }
+      }
+    });
+  }
+
+  recordDailySensorSample(record) {
+    try {
+      const day = new Date(record.timestamp).toISOString().slice(0, 10);
+      const raw = localStorage.getItem(STORAGE_KEY_DAILY);
+      const map = raw ? JSON.parse(raw) : {};
+      const entry = map[day] || { date: day, tempMin: null, tempMax: null, humMin: null, humMax: null, samples: 0 };
+
+      if (typeof record.temperature === 'number' && Number.isFinite(record.temperature)) {
+        entry.tempMin = entry.tempMin == null ? record.temperature : Math.min(entry.tempMin, record.temperature);
+        entry.tempMax = entry.tempMax == null ? record.temperature : Math.max(entry.tempMax, record.temperature);
+      }
+      if (typeof record.humidity === 'number' && Number.isFinite(record.humidity)) {
+        entry.humMin = entry.humMin == null ? record.humidity : Math.min(entry.humMin, record.humidity);
+        entry.humMax = entry.humMax == null ? record.humidity : Math.max(entry.humMax, record.humidity);
+      }
+      entry.samples = (Number(entry.samples) || 0) + 1;
+      map[day] = entry;
+
+      const keys = Object.keys(map).sort().slice(-14);
+      const trimmed = {};
+      keys.forEach((k) => { trimmed[k] = map[k]; });
+      localStorage.setItem(STORAGE_KEY_DAILY, JSON.stringify(trimmed));
+    } catch (_) {}
+  }
+
+  getLocalDailySensorRows() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY_DAILY);
+      if (!raw) return [];
+      const map = JSON.parse(raw);
+      return Object.values(map)
+        .filter((d) => d && /^\d{4}-\d{2}-\d{2}$/.test(d.date))
+        .map((d) => ({
+          date: d.date,
+          tempMin: typeof d.tempMin === 'number' ? Math.round(d.tempMin * 10) / 10 : null,
+          tempMax: typeof d.tempMax === 'number' ? Math.round(d.tempMax * 10) / 10 : null,
+          humMin: typeof d.humMin === 'number' ? Math.round(d.humMin) : null,
+          humMax: typeof d.humMax === 'number' ? Math.round(d.humMax) : null,
+          samples: Number(d.samples) || 0
+        }));
+    } catch {
+      return [];
+    }
+  }
+
+  async fetchWeeklyTrend() {
+    const badge = document.getElementById('weeklyTrendSourceBadge');
+    const emptyMsg = document.getElementById('weeklyTrendEmptyMsg');
+    const mergedByDay = new Map();
+
+    // 1. Real hardware history logged on server (data/hardware_telemetry.jsonl)
+    try {
+      const res = await fetch('/api/sensors/history-7d', { cache: 'no-store' });
+      if (res.ok) {
+        const data = await res.json();
+        if (Array.isArray(data?.days)) {
+          data.days.forEach((d) => {
+            mergedByDay.set(d.date, {
+              date: d.date,
+              tempMin: typeof d.tempMin === 'number' ? d.tempMin : null,
+              tempMax: typeof d.tempMax === 'number' ? d.tempMax : null,
+              humMin: typeof d.humMin === 'number' ? d.humMin : null,
+              humMax: typeof d.humMax === 'number' ? d.humMax : null,
+              samples: Number(d.samples) || 0
+            });
+          });
+        }
+      }
+    } catch (_) {}
+
+    // 2. Merge live browser-logged Firebase RTDB daily Min/Max (never overwrite wider real bounds)
+    const mergeDay = (row) => {
+      const existing = mergedByDay.get(row.date);
+      if (!existing) {
+        mergedByDay.set(row.date, { ...row });
+        return;
+      }
+      const pickMin = (a, b) => (a == null ? b : (b == null ? a : Math.min(a, b)));
+      const pickMax = (a, b) => (a == null ? b : (b == null ? a : Math.max(a, b)));
+      mergedByDay.set(row.date, {
+        date: row.date,
+        tempMin: pickMin(existing.tempMin, row.tempMin),
+        tempMax: pickMax(existing.tempMax, row.tempMax),
+        humMin: pickMin(existing.humMin, row.humMin),
+        humMax: pickMax(existing.humMax, row.humMax),
+        samples: Math.max(existing.samples, row.samples)
+      });
+    };
+
+    this.getLocalDailySensorRows().forEach(mergeDay);
+
+    // 3. Merge live 12h buffer points for today
+    if (this.historyBuffer.length > 0) {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      const todayPts = this.historyBuffer.filter((r) => new Date(r.timestamp).toISOString().slice(0, 10) === todayKey);
+      if (todayPts.length > 0) {
+        const temps = todayPts.map((r) => r.temperature).filter((v) => typeof v === 'number' && Number.isFinite(v));
+        const hums = todayPts.map((r) => r.humidity).filter((v) => typeof v === 'number' && Number.isFinite(v));
+        mergeDay({
+          date: todayKey,
+          tempMin: temps.length ? Math.round(Math.min(...temps) * 10) / 10 : null,
+          tempMax: temps.length ? Math.round(Math.max(...temps) * 10) / 10 : null,
+          humMin: hums.length ? Math.round(Math.min(...hums)) : null,
+          humMax: hums.length ? Math.round(Math.max(...hums)) : null,
+          samples: todayPts.length
+        });
+      }
+    }
+
+    const sortedDays = [...mergedByDay.values()].sort((a, b) => a.date.localeCompare(b.date)).slice(-7);
+
+    if (sortedDays.length === 0) {
+      this.weeklyData = null;
+      if (emptyMsg) emptyMsg.classList.remove('hidden');
+      if (badge) {
+        badge.className = 'sc-badge sc-badge--neutral whitespace-nowrap';
+        badge.textContent = '0/7 Sensor Days Logged';
+      }
+      return;
+    }
+
+    if (emptyMsg) emptyMsg.classList.add('hidden');
+    const totalSamples = sortedDays.reduce((a, d) => a + (d.samples || 0), 0);
+    this.weeklyData = {
+      dates: sortedDays.map((d) => d.date),
+      tempMin: sortedDays.map((d) => d.tempMin),
+      tempMax: sortedDays.map((d) => d.tempMax),
+      humMin: sortedDays.map((d) => d.humMin),
+      humMax: sortedDays.map((d) => d.humMax),
+      samples: sortedDays.map((d) => d.samples),
+      totalSamples
+    };
+
+    if (badge) {
+      badge.className = sortedDays.length >= 7 ? 'sc-badge sc-badge--good whitespace-nowrap' : 'sc-badge sc-badge--warn whitespace-nowrap';
+      badge.textContent = `${sortedDays.length}/7 Sensor Days • ${totalSamples} pts`;
+    }
+    this.renderWeeklyChart();
+  }
+
+  renderWeeklyChart() {
+    if (!this.weeklyChart || !this.weeklyData) return;
+
+    const mode = this.activeWeeklyMetric;
+    const isBoth = mode === 'both';
+    const isTemp = mode === 'temperature';
+    const tUnit = this.isFahrenheit ? '°F' : '°C';
+    const convT = (v) => {
+      if (v == null || !Number.isFinite(v)) return null;
+      return this.isFahrenheit ? Math.round((v * 1.8 + 32) * 10) / 10 : Math.round(v * 10) / 10;
+    };
+    const convH = (v) => (v == null || !Number.isFinite(v)) ? null : Math.round(v);
+
+    const tMinArr = this.weeklyData.tempMin.map(convT);
+    const tMaxArr = this.weeklyData.tempMax.map(convT);
+    const hMinArr = this.weeklyData.humMin.map(convH);
+    const hMaxArr = this.weeklyData.humMax.map(convH);
+
+    const shortLabels = this.weeklyData.dates.map((iso) => {
+      const d = new Date(`${iso}T00:00:00`);
+      return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short' });
+    });
+
+    const prettyDates = this.weeklyData.dates.map((iso) => {
+      const d = new Date(`${iso}T00:00:00`);
+      return d.toLocaleDateString('en-GB', { weekday: 'short', day: '2-digit', month: 'short', year: 'numeric' });
+    });
+
+    const minEl = document.getElementById('weeklyStatMin');
+    const maxEl = document.getElementById('weeklyStatMax');
+    const rdEl = document.getElementById('weeklyStatReadings');
+
+    const minValidT = tMinArr.filter((v) => v != null);
+    const maxValidT = tMaxArr.filter((v) => v != null);
+    const minValidH = hMinArr.filter((v) => v != null);
+    const maxValidH = hMaxArr.filter((v) => v != null);
+
+    if (isBoth) {
+      if (minEl) minEl.textContent = `${minValidT.length ? Math.min(...minValidT) + tUnit : '--'} • ${minValidH.length ? Math.min(...minValidH) + '%' : '--'}`;
+      if (maxEl) maxEl.textContent = `${maxValidT.length ? Math.max(...maxValidT) + tUnit : '--'} • ${maxValidH.length ? Math.max(...maxValidH) + '%' : '--'}`;
+    } else if (isTemp) {
+      if (minEl) minEl.textContent = minValidT.length ? `${Math.min(...minValidT)}${tUnit}` : '--';
+      if (maxEl) maxEl.textContent = maxValidT.length ? `${Math.max(...maxValidT)}${tUnit}` : '--';
+    } else {
+      if (minEl) minEl.textContent = minValidH.length ? `${Math.min(...minValidH)}%` : '--';
+      if (maxEl) maxEl.textContent = maxValidH.length ? `${Math.max(...maxValidH)}%` : '--';
+    }
+    if (rdEl) rdEl.textContent = `${this.weeklyData.totalSamples} pts`;
+
+    this.weeklyChart.data.labels = shortLabels;
+
+    if (isBoth) {
+      // Both Temperature (left axis) and Humidity (right axis) — solid Max + dashed Min
+      this.weeklyChart.data.datasets = [
+        {
+          label: `Temp Max (${tUnit})`,
+          data: tMaxArr,
+          borderColor: '#f43f5e',
+          backgroundColor: 'rgba(244, 63, 94, 0.10)',
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.3,
+          fill: '+1',
+          yAxisID: 'y'
+        },
+        {
+          label: `Temp Min (${tUnit})`,
+          data: tMinArr,
+          borderColor: '#fb7185',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 4,
+          pointStyle: 'rectRot',
+          pointHoverRadius: 6,
+          tension: 0.3,
+          fill: false,
+          yAxisID: 'y'
+        },
+        {
+          label: 'Humidity Max (%)',
+          data: hMaxArr,
+          borderColor: '#38bdf8',
+          backgroundColor: 'rgba(56, 189, 248, 0.10)',
+          borderWidth: 2.5,
+          pointRadius: 4,
+          pointHoverRadius: 6,
+          tension: 0.3,
+          fill: '+1',
+          yAxisID: 'yRight'
+        },
+        {
+          label: 'Humidity Min (%)',
+          data: hMinArr,
+          borderColor: '#34d399',
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 4,
+          pointStyle: 'rectRot',
+          pointHoverRadius: 6,
+          tension: 0.3,
+          fill: false,
+          yAxisID: 'yRight'
+        }
+      ];
+
+      this.weeklyChart.options.scales.y.min = undefined;
+      this.weeklyChart.options.scales.y.max = undefined;
+      this.weeklyChart.options.scales.y.ticks.color = '#f43f5e';
+      this.weeklyChart.options.scales.y.ticks.callback = (v) => `${v}${tUnit}`;
+      this.weeklyChart.options.scales.yRight.display = true;
+      this.weeklyChart.options.plugins.tooltip.callbacks = {
+        title: (items) => {
+          const idx = items?.[0]?.dataIndex;
+          if (idx == null) return '';
+          const count = this.weeklyData.samples?.[idx];
+          return `${prettyDates[idx]}${count ? ` • ${count} readings` : ''}`;
+        },
+        label: (ctx) => {
+          const names = ['Temp Max', 'Temp Min', 'Humidity Max', 'Humidity Min'];
+          const u = ctx.datasetIndex < 2 ? tUnit : '%';
+          return `${names[ctx.datasetIndex]}: ${ctx.parsed.y}${u}`;
+        }
+      };
+    } else {
+      const unit = isTemp ? tUnit : '%';
+      const maxArr = isTemp ? tMaxArr : hMaxArr;
+      const minArr = isTemp ? tMinArr : hMinArr;
+      const maxColor = isTemp ? '#f43f5e' : '#38bdf8';
+      const minColor = isTemp ? '#38bdf8' : '#34d399';
+      const fillBand = isTemp ? 'rgba(244, 63, 94, 0.12)' : 'rgba(56, 189, 248, 0.12)';
+      const isLight = document.documentElement.classList.contains('light-theme');
+
+      this.weeklyChart.data.datasets = [
+        {
+          label: `Daily Max (${unit})`,
+          data: maxArr,
+          borderColor: maxColor,
+          backgroundColor: fillBand,
+          borderWidth: 2.5,
+          pointRadius: 4.5,
+          pointHoverRadius: 6,
+          tension: 0.3,
+          fill: '+1',
+          yAxisID: 'y'
+        },
+        {
+          label: `Daily Min (${unit})`,
+          data: minArr,
+          borderColor: minColor,
+          backgroundColor: 'transparent',
+          borderWidth: 2,
+          borderDash: [5, 4],
+          pointRadius: 4.5,
+          pointStyle: 'rectRot',
+          pointHoverRadius: 6,
+          tension: 0.3,
+          fill: false,
+          yAxisID: 'y'
+        }
+      ];
+
+      this.weeklyChart.options.scales.y.min = isTemp ? undefined : 0;
+      this.weeklyChart.options.scales.y.max = isTemp ? undefined : 100;
+      this.weeklyChart.options.scales.y.ticks.color = isLight ? '#475569' : '#94a3b8';
+      this.weeklyChart.options.scales.y.ticks.callback = (v) => `${v}${unit}`;
+      this.weeklyChart.options.scales.yRight.display = false;
+      this.weeklyChart.options.plugins.tooltip.callbacks = {
+        title: (items) => {
+          const idx = items?.[0]?.dataIndex;
+          if (idx == null) return '';
+          const count = this.weeklyData.samples?.[idx];
+          return `${prettyDates[idx]}${count ? ` • ${count} readings` : ''}`;
+        },
+        label: (ctx) => `${ctx.datasetIndex === 0 ? 'Max' : 'Min'}: ${ctx.parsed.y}${unit}`
+      };
+    }
+
+    this.weeklyChart.update('none');
   }
 }
 

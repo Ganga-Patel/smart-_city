@@ -316,6 +316,56 @@
         </div>
       </div>
 
+      <!-- 7 Days Hardware Min / Max (Temperature & Humidity) -->
+      <div id="weeklyTrendSection" aria-label="7 days hardware minimum and maximum" class="p-4 rounded-lg sc-subpanel space-y-4">
+        <div class="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-3 border-b border-slate-800">
+          <div class="space-y-1 min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
+              <i data-lucide="calendar-range" class="w-4 h-4 text-sky-400 shrink-0" aria-hidden="true"></i>
+              <h4 class="text-sm font-bold sc-text">7 Days Hardware Min / Max</h4>
+              <span id="weeklyTrendSourceBadge" class="sc-badge sc-badge--neutral whitespace-nowrap">Loading sensors...</span>
+            </div>
+            <p class="text-xs sc-text-muted">Daily minimum &amp; maximum recorded from your hardware sensors (Temperature &amp; Humidity)</p>
+          </div>
+
+          <div class="flex items-center gap-1 p-1 rounded-lg bg-dark-950/90 border border-slate-800 text-xs font-mono self-start lg:self-auto" role="tablist" aria-label="7-day hardware metric">
+            <button id="btnWeeklyBoth" type="button" class="px-3 min-h-[36px] rounded-md bg-sky-500/20 text-sky-300 font-bold transition cursor-pointer">
+              Temp &bull; Hum
+            </button>
+            <button id="btnWeeklyTemp" type="button" class="px-3 min-h-[36px] rounded-md text-slate-400 hover:text-white transition cursor-pointer">
+              Temperature
+            </button>
+            <button id="btnWeeklyHum" type="button" class="px-3 min-h-[36px] rounded-md text-slate-400 hover:text-white transition cursor-pointer">
+              Humidity
+            </button>
+          </div>
+        </div>
+
+        <!-- Compact 7-day Min/Max KPIs -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs sc-tabular">
+          <div class="px-3 py-2 rounded-md bg-dark-900 border border-slate-800 flex items-center justify-between gap-2">
+            <span class="sc-text-muted">7-Day Min</span>
+            <b id="weeklyStatMin" class="text-sky-400 font-semibold">--</b>
+          </div>
+          <div class="px-3 py-2 rounded-md bg-dark-900 border border-slate-800 flex items-center justify-between gap-2">
+            <span class="sc-text-muted">7-Day Max</span>
+            <b id="weeklyStatMax" class="text-rose-400 font-semibold">--</b>
+          </div>
+          <div class="px-3 py-2 rounded-md bg-dark-900 border border-slate-800 flex items-center justify-between gap-2">
+            <span class="sc-text-muted">Logged Readings</span>
+            <b id="weeklyStatReadings" class="sc-text font-semibold">--</b>
+          </div>
+        </div>
+
+        <!-- Responsive Chart Canvas -->
+        <div class="h-64 sm:h-72 w-full relative">
+          <canvas id="weeklyTrendChartCanvas"></canvas>
+          <div id="weeklyTrendEmptyMsg" class="hidden absolute inset-0 flex items-center justify-center rounded-lg bg-dark-900/90 text-xs sc-text-muted p-4 text-center">
+            No historical hardware readings logged yet. Data will appear automatically as your sensor reports.
+          </div>
+        </div>
+      </div>
+
       <!-- Next-6h Hardware Forecast Comparison Strip -->
       <div class="p-4 rounded-lg sc-subpanel flex flex-wrap items-center justify-between gap-4">
         <div class="space-y-0.5 min-w-0">

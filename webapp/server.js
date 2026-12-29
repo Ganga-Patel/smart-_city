@@ -486,6 +486,82 @@ app.get('/api/sensors', async (req, res) => {
   }
 });
 
+/**
+ * GET /api/sensors/history-7d
+ * Aggregates real logged Firebase RTDB hardware sensor readings from
+ * data/hardware_telemetry.jsonl into up to 7 daily Min/Max buckets for
+ * Temperature and Humidity only (no Weather API, no forecast, no gas alerts).
+ */
+app.get('/api/sensors/history-7d', (req, res) => {
+  try {
+    const telemetryPath = path.join(__dirname, '..', 'data', 'hardware_telemetry.jsonl');
+    if (!fs.existsSync(telemetryPath)) {
+      return res.json({ success: true, source: 'hardware_telemetry', totalSamples: 0, daysAvailable: 0, days: [] });
+    }
+
+    const lines = fs.readFileSync(telemetryPath, 'utf8').split(/\r?\n/).filter(Boolean);
+    const byDay = new Map();
+    let totalSamples = 0;
+
+    for (const line of lines) {
+      let row;
+      try {
+        row = JSON.parse(line);
+      } catch {
+        continue;
+      }
+      const day = typeof row?.timestamp === 'string' ? row.timestamp.slice(0, 10) : '';
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) continue;
+
+      const temp = Number(row.temperature);
+      const hum = Number(row.humidity);
+
+      const entry = byDay.get(day) || {
+        date: day,
+        tempMin: Infinity,
+        tempMax: -Infinity,
+        humMin: Infinity,
+        humMax: -Infinity,
+        samples: 0
+      };
+
+      if (Number.isFinite(temp)) {
+        if (temp < entry.tempMin) entry.tempMin = temp;
+        if (temp > entry.tempMax) entry.tempMax = temp;
+      }
+      if (Number.isFinite(hum)) {
+        if (hum < entry.humMin) entry.humMin = hum;
+        if (hum > entry.humMax) entry.humMax = hum;
+      }
+      entry.samples += 1;
+      totalSamples += 1;
+      byDay.set(day, entry);
+    }
+
+    const days = [...byDay.values()]
+      .sort((a, b) => a.date.localeCompare(b.date))
+      .slice(-7)
+      .map((d) => ({
+        date: d.date,
+        tempMin: Number.isFinite(d.tempMin) ? Math.round(d.tempMin * 10) / 10 : null,
+        tempMax: Number.isFinite(d.tempMax) ? Math.round(d.tempMax * 10) / 10 : null,
+        humMin: Number.isFinite(d.humMin) ? Math.round(d.humMin) : null,
+        humMax: Number.isFinite(d.humMax) ? Math.round(d.humMax) : null,
+        samples: d.samples
+      }));
+
+    res.json({
+      success: true,
+      source: 'hardware_telemetry',
+      totalSamples,
+      daysAvailable: days.length,
+      days
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, error: err.message });
+  }
+});
+
 // =========================================================================
 // MULTI-MODULE PREDICTIVE ANALYTICS & FORECASTING ENDPOINTS (PHASE D)
 // =========================================================================
