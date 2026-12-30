@@ -100,12 +100,12 @@ export class SmartCityMapLayers {
 
     // Smart Parking Lots layer
     if (layerKey === 'parking' && this.parkingLayer) {
-      this.parkingLayer.setVisible(isActive && this.isAnandLocalServiceApplicable());
+      this.parkingLayer.setVisible(isActive);
     }
 
     // Live Public Transit / Bus GPS layer
     if (layerKey === 'transit' && this.transitLayer) {
-      this.transitLayer.setVisible(isActive && this.isTransitApplicable());
+      this.transitLayer.setVisible(isActive);
     }
 
     // Healthcare & Emergency layer
@@ -277,67 +277,17 @@ export class SmartCityMapLayers {
     this.latestParkingLots = parkingPayload;
     if (this.parkingLayer && parkingPayload) {
       this.parkingLayer.updateLots(parkingPayload);
+      this.parkingLayer.setVisible(this.mapState.isLayerActive('parking'));
     }
-    this.syncParkingAvailability();
     this.updateTopLeftHud();
-  }
-
-  isAnandLocalServiceApplicable() {
-    const loc = this.searchedLocation || window.weatherAirApp?.currentLocation;
-    if (!loc || typeof loc.lat !== 'number' || typeof loc.lon !== 'number') return true;
-    const ANAND_LAT = 22.5645;
-    const ANAND_LON = 72.9289;
-    const toRad = (deg) => (deg * Math.PI) / 180;
-    const dLat = toRad(loc.lat - ANAND_LAT);
-    const dLon = toRad(loc.lon - ANAND_LON);
-    const a =
-      Math.sin(dLat / 2) ** 2 +
-      Math.cos(toRad(ANAND_LAT)) * Math.cos(toRad(loc.lat)) * Math.sin(dLon / 2) ** 2;
-    const distKm = 6371 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
-    return distKm <= 25; // Anand / V.V. Nagar / Karamsad service area
-  }
-
-  isTransitApplicable() {
-    return this.isAnandLocalServiceApplicable();
-  }
-
-  syncParkingAvailability() {
-    const applicable = this.isAnandLocalServiceApplicable();
-    const toggleLabel = document.getElementById('layerToggleParking')?.closest('label');
-    if (toggleLabel) toggleLabel.classList.toggle('hidden', !applicable);
-
-    const simBtn = document.getElementById('mapSimulateParkingBtn');
-    if (simBtn) simBtn.classList.toggle('hidden', !applicable);
-
-    if (this.parkingLayer) {
-      this.parkingLayer.setVisible(applicable && this.mapState.isLayerActive('parking'));
-    }
-    return applicable;
-  }
-
-  syncTransitAvailability() {
-    const applicable = this.isTransitApplicable();
-    const toggleLabel = document.getElementById('layerToggleTransit')?.closest('label');
-    if (toggleLabel) toggleLabel.classList.toggle('hidden', !applicable);
-
-    const stepBtn = document.getElementById('mapStepTransitBtn');
-    if (stepBtn) stepBtn.classList.toggle('hidden', !applicable);
-
-    const autoBtn = document.getElementById('mapAutoTransitBtn');
-    if (autoBtn) autoBtn.classList.toggle('hidden', !applicable);
-
-    if (this.transitLayer) {
-      this.transitLayer.setVisible(applicable && this.mapState.isLayerActive('transit'));
-    }
-    return applicable;
   }
 
   updateTransitFleet(fleetPayload) {
     this.latestTransitFleet = fleetPayload;
     if (this.transitLayer && fleetPayload) {
       this.transitLayer.updateFleet(fleetPayload);
+      this.transitLayer.setVisible(this.mapState.isLayerActive('transit'));
     }
-    this.syncTransitAvailability();
     this.updateTopLeftHud();
   }
 
@@ -575,10 +525,8 @@ export class SmartCityMapLayers {
     const showTraffic = this.mapState.isLayerActive('traffic');
     const showAir = this.mapState.isLayerActive('airQuality');
     const showEsp = this.mapState.isLayerActive('espNodes');
-    const parkingApplicable = this.syncParkingAvailability();
-    const showParking = parkingApplicable && this.mapState.isLayerActive('parking');
-    const transitApplicable = this.syncTransitAvailability();
-    const showTransit = transitApplicable && this.mapState.isLayerActive('transit');
+    const showParking = this.mapState.isLayerActive('parking');
+    const showTransit = this.mapState.isLayerActive('transit');
     const showHealthcare = this.mapState.isLayerActive('healthcare');
 
     if (weatherCard) weatherCard.classList.toggle('hidden', !showWeather);

@@ -90,12 +90,69 @@ class WeatherAirDashboard {
     this.initChartThemeObserver();
     this.applyAllChartsTheme();
 
-    // Check for saved location or automatically detect nearest location
-    const saved = this.loadSavedLocation();
-    if (saved) {
-      await this.selectLocation(saved);
+    // Check for deep-link focus target from /services ("Locate on Map")
+    const urlParams = new URLSearchParams(window.location.search);
+    const focusType = urlParams.get('focusType');
+    const focusLat = parseFloat(urlParams.get('lat'));
+    const focusLon = parseFloat(urlParams.get('lon'));
+    const hasMapFocus =
+      focusType === 'healthcare' &&
+      document.getElementById('urbanMapCanvas') &&
+      Number.isFinite(focusLat) &&
+      Number.isFinite(focusLon);
+
+    if (hasMapFocus) {
+      const placeLabels = {
+        anand_center: 'Anand City Center',
+        vv_nagar_karamsad: 'V.V. Nagar – Karamsad',
+        vadodara_central: 'Vadodara Central (SSG)'
+      };
+      const focusPlaceId = urlParams.get('placeId') || '';
+      const focusName = urlParams.get('name') || '';
+      const focusId = urlParams.get('focusId') || '';
+      const areaName = placeLabels[focusPlaceId] || focusName || 'Selected Location';
+
+      this.pendingMapFocus = {
+        type: 'healthcare',
+        id: focusId,
+        lat: focusLat,
+        lon: focusLon,
+        name: focusName,
+        placeId: placeLabels[focusPlaceId] ? focusPlaceId : 'custom'
+      };
+
+      if (this.mapState) {
+        this.mapState.setLayerActive('healthcare', true);
+      }
+      const healthToggle = document.getElementById('layerToggleHealthcare');
+      if (healthToggle) healthToggle.checked = true;
+
+      if (this.mapLayers?.healthcareLayer) {
+        this.mapLayers.healthcareLayer.focusFacility(focusId, {
+          lat: focusLat,
+          lon: focusLon,
+          name: focusName
+        });
+      }
+
+      if (window.history?.replaceState) {
+        window.history.replaceState({}, '', window.location.pathname);
+      }
+
+      await this.selectLocation({
+        name: areaName,
+        display_name: areaName,
+        lat: focusLat,
+        lon: focusLon
+      });
     } else {
-      this.detectAndApplyNearestLocation();
+      // Check for saved location or automatically detect nearest location
+      const saved = this.loadSavedLocation();
+      if (saved) {
+        await this.selectLocation(saved);
+      } else {
+        this.detectAndApplyNearestLocation();
+      }
     }
 
     this.startPolling();
@@ -360,7 +417,8 @@ class WeatherAirDashboard {
     if (searchInput) searchInput.value = loc.name;
 
     if (this.mapManager) {
-      this.mapManager.flyTo(loc.lon, loc.lat, 13.5);
+      const targetZoom = this.pendingMapFocus ? 15.2 : 13.5;
+      this.mapManager.flyTo(loc.lon, loc.lat, targetZoom);
       this.mapManager.clearSearchMarker();
     }
 
@@ -370,12 +428,24 @@ class WeatherAirDashboard {
 
     await this.fetchData(true);
     await this.fetchAndRenderForecast();
-    await this.fetchHealthcareNearby({
-      placeId: 'custom',
-      lat: loc.lat,
-      lon: loc.lon,
-      name: loc.display_name || loc.name
-    });
+    const healthOpts = this.pendingMapFocus?.placeId && this.pendingMapFocus.placeId !== 'custom'
+      ? { placeId: this.pendingMapFocus.placeId }
+      : {
+          placeId: 'custom',
+          lat: loc.lat,
+          lon: loc.lon,
+          name: loc.display_name || loc.name
+        };
+    await this.fetchHealthcareNearby(healthOpts);
+    if (this.pendingMapFocus?.type === 'healthcare') {
+      const f = this.pendingMapFocus;
+      this.pendingMapFocus = null;
+      this.mapLayers?.healthcareLayer?.focusFacility(f.id, {
+        lat: f.lat,
+        lon: f.lon,
+        name: f.name
+      });
+    }
   }
 
   updateLocationLabels(loc) {
@@ -3129,7 +3199,7 @@ class WeatherAirDashboard {
                     <div class="font-bold text-sky-300 truncate">${escapeHtml(item.phone || '108')}</div>
                   </div>
                 </div>
-                <button type="button" data-facility-id="${escapeHtml(item.id)}" class="health-locate-btn w-full py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 hover:text-white transition cursor-pointer">
+                <button type="button" data-facility-id="${escapeHtml(item.id)}" data-facility-lat="${item.lat}" data-facility-lon="${item.lon}" data-facility-name="${escapeHtml(item.name)}" class="health-locate-btn w-full py-1.5 rounded-lg text-xs font-semibold bg-rose-500/15 text-rose-300 border border-rose-500/30 hover:bg-rose-500/25 hover:text-white transition cursor-pointer">
                   Locate on Map
                 </button>
               </div>
@@ -3140,8 +3210,25 @@ class WeatherAirDashboard {
         facGrid.querySelectorAll('.health-locate-btn').forEach((btn) => {
           btn.addEventListener('click', () => {
             const id = btn.getAttribute('data-facility-id');
-            document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-            this.mapLayers?.healthcareLayer?.focusFacility(id);
+            const lat = parseFloat(btn.getAttribute('data-facility-lat'));
+            const lon = parseFloat(btn.getAttribute('data-facility-lon'));
+            const name = btn.getAttribute('data-facility-name') || '';
+
+            const mapSection = document.getElementById('urbanMapSection');
+            if (mapSection && this.mapLayers?.healthcareLayer) {
+              mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              this.mapLayers.healthcareLayer.focusFacility(id, { lat, lon, name });
+              return;
+            }
+
+            const params = new URLSearchParams({ focusType: 'healthcare', focusId: id || '' });
+            if (Number.isFinite(lat) && Number.isFinite(lon)) {
+              params.set('lat', String(lat));
+              params.set('lon', String(lon));
+            }
+            if (name) params.set('name', name);
+            if (this.healthcareState.placeId) params.set('placeId', this.healthcareState.placeId);
+            window.location.href = `/map?${params.toString()}`;
           });
         });
       }

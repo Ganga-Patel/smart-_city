@@ -16,6 +16,7 @@ export class SmartCityHealthcareLayer {
     this.dispatchLayerId = 'smartcity-healthcare-dispatch-line';
     this.latestData = null;
     this.dispatchRoute = null;
+    this.pendingFocus = null;
     this.isVisible = this.mapState ? this.mapState.isLayerActive('healthcare') : true;
     this.isMapReady = false;
 
@@ -60,16 +61,52 @@ export class SmartCityHealthcareLayer {
     }
   }
 
-  focusFacility(id) {
-    const marker = this.markers.get(id);
+  focusFacility(id, fallback = null) {
     const map = this.mapManager.getMap();
-    if (marker && map) {
+    let marker = id ? this.markers.get(id) : null;
+
+    if (!marker && fallback && typeof fallback.lat === 'number' && typeof fallback.lon === 'number') {
+      const targetName = String(fallback.name || '').trim().toLowerCase();
+      let bestDist = Infinity;
+      this.markers.forEach((m, mId) => {
+        const ll = m.getLngLat();
+        const dLat = ll.lat - fallback.lat;
+        const dLon = ll.lng - fallback.lon;
+        const distSq = dLat * dLat + dLon * dLon;
+        const item = this._findItemById(mId);
+        const nameMatch = targetName && item && String(item.name || '').trim().toLowerCase() === targetName;
+        if (nameMatch || (distSq < 0.000004 && distSq < bestDist)) {
+          bestDist = distSq;
+          marker = m;
+        }
+      });
+    }
+
+    if (marker && map && this.isMapReady) {
+      this.pendingFocus = null;
       const lngLat = marker.getLngLat();
-      map.flyTo({ center: [lngLat.lng, lngLat.lat], zoom: 14.8, essential: true });
+      map.flyTo({ center: [lngLat.lng, lngLat.lat], zoom: 15.2, essential: true });
       if (marker.getPopup() && !marker.getPopup().isOpen()) {
         marker.togglePopup();
       }
+      return true;
     }
+
+    this.pendingFocus = { id, fallback };
+    if (map && this.isMapReady && fallback && typeof fallback.lat === 'number' && typeof fallback.lon === 'number') {
+      map.flyTo({ center: [fallback.lon, fallback.lat], zoom: 15.2, essential: true });
+    }
+    return false;
+  }
+
+  _findItemById(id) {
+    if (!this.latestData || !id) return null;
+    const all = [
+      ...(this.latestData.hospitals || []),
+      ...(this.latestData.fireStations || []),
+      ...(this.latestData.policeStations || [])
+    ];
+    return all.find((it) => it.id === id) || null;
   }
 
   getFacilityStyle(item) {
@@ -199,6 +236,12 @@ export class SmartCityHealthcareLayer {
     }
 
     this.renderDispatchLine();
+
+    if (this.pendingFocus) {
+      const { id, fallback } = this.pendingFocus;
+      this.pendingFocus = null;
+      this.focusFacility(id, fallback);
+    }
   }
 }
 
