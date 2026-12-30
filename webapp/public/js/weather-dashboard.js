@@ -81,6 +81,10 @@ class WeatherAirDashboard {
     if (document.getElementById('transitTrackingSection')) this.initTransitTrackingModule();
     if (document.getElementById('healthcareEmergencySection')) this.initHealthcareModule();
 
+    // Keep all 5 Chart.js charts readable in both Dark and Light themes
+    this.initChartThemeObserver();
+    this.applyAllChartsTheme();
+
     // Check for saved location or automatically detect nearest location
     const saved = this.loadSavedLocation();
     if (saved) {
@@ -1253,6 +1257,61 @@ class WeatherAirDashboard {
   }
 
   /**
+   * Watches <html class="light-theme"> and updates legend, tick, grid, and
+   * tooltip colors on every Chart.js instance in weather-dashboard.js.
+   */
+  initChartThemeObserver() {
+    if (this._chartThemeObserver) return;
+    this._chartThemeObserver = new MutationObserver(() => {
+      this.applyAllChartsTheme();
+    });
+    this._chartThemeObserver.observe(document.documentElement, {
+      attributes: true,
+      attributeFilter: ['class']
+    });
+  }
+
+  applyAllChartsTheme() {
+    const isLight = document.documentElement.classList.contains('light-theme');
+    const legendColor = isLight ? '#1e293b' : '#cbd5e1';
+    const tickColor = isLight ? '#334155' : '#94a3b8';
+    const gridColor = isLight ? 'rgba(15, 23, 42, 0.10)' : 'rgba(148, 163, 184, 0.14)';
+    const tooltipBg = isLight ? 'rgba(255, 255, 255, 0.98)' : 'rgba(15, 23, 42, 0.96)';
+    const tooltipTitle = isLight ? '#0f172a' : '#f8fafc';
+    const tooltipBody = isLight ? '#334155' : '#cbd5e1';
+    const tooltipBorder = isLight ? '#cbd5e1' : '#334155';
+
+    const charts = [
+      this.pollutantChart,
+      this.forecastChart,
+      this.parkingLatencyChart,
+      this.secAcoChart,
+      this.secMetricsChart
+    ].filter(Boolean);
+
+    charts.forEach((chart) => {
+      if (chart.options.plugins?.legend?.labels) {
+        chart.options.plugins.legend.labels.color = legendColor;
+      }
+      if (chart.options.plugins?.tooltip) {
+        chart.options.plugins.tooltip.backgroundColor = tooltipBg;
+        chart.options.plugins.tooltip.titleColor = tooltipTitle;
+        chart.options.plugins.tooltip.bodyColor = tooltipBody;
+        chart.options.plugins.tooltip.borderColor = tooltipBorder;
+      }
+      if (chart.options.scales) {
+        Object.values(chart.options.scales).forEach((scale) => {
+          if (scale.ticks) scale.ticks.color = tickColor;
+          if (scale.grid && scale.grid.display !== false) {
+            scale.grid.color = gridColor;
+          }
+        });
+      }
+      chart.update('none');
+    });
+  }
+
+  /**
    * Initializes Chart.js Pollutant Distribution Chart
    */
   initPollutantChart() {
@@ -1440,7 +1499,7 @@ class WeatherAirDashboard {
           plugins: {
             legend: {
               position: 'top',
-              labels: { color: '#cbd5e1', font: { size: 10, family: 'monospace' }, boxWidth: 12 }
+              labels: { color: '#cbd5e1', font: { size: 11, weight: '600', family: 'Inter, monospace' }, boxWidth: 12 }
             },
             tooltip: {
               backgroundColor: '#0f172a',
