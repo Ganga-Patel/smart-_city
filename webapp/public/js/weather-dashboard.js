@@ -6,6 +6,7 @@ import { SmartCityMapManager } from './map/map-manager.js';
 import { SmartCityMapState } from './map/map-state.js';
 import { SmartCityMapSearch } from './map/map-search.js';
 import { SmartCityMapLayers } from './map/map-layers.js';
+import { WeatherFxOverlay } from './map/weather-fx-overlay.js';
 
 class WeatherAirDashboard {
   constructor() {
@@ -17,6 +18,7 @@ class WeatherAirDashboard {
     this.mapState = new SmartCityMapState();
     this.mapSearch = null;
     this.mapLayers = null;
+    this.weatherFx = null;
     this.currentLocation = null;
     this.STORAGE_KEY_LOCATION = 'smartcity_active_location';
     
@@ -72,7 +74,10 @@ class WeatherAirDashboard {
     this.bindNearestLocationBtn();
     if (document.getElementById('pollutantChartCanvas')) this.initPollutantChart();
     if (document.getElementById('predictiveForecastSection')) this.initForecastModule();
-    if (document.getElementById('urbanMapCanvas')) this.initMap();
+    if (document.getElementById('urbanMapCanvas')) {
+      this.initMap();
+      this.weatherFx = new WeatherFxOverlay();
+    }
     if (!this.mapSearch && document.getElementById('mapSearchInput')) {
       this.mapSearch = new SmartCityMapSearch(null, this.mapState, null);
     }
@@ -697,6 +702,9 @@ class WeatherAirDashboard {
     // =========================================================================
     if (this.mapLayers) {
       this.mapLayers.updateAll(data, this.isFahrenheit, this.getAnalysisSnapshot());
+    }
+    if (this.weatherFx) {
+      this.weatherFx.update(weather, Boolean(data?.firebaseSensor?.rain?.isRaining));
     }
 
     // Refresh icons

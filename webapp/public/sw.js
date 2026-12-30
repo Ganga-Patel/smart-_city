@@ -4,7 +4,7 @@
  * Live APIs (/api/*), SSE streams, and external feeds always hit the network.
  */
 
-const CACHE_NAME = 'smartcity-pwa-v2';
+const CACHE_NAME = 'smartcity-pwa-v3';
 
 const CORE_ASSETS = [
   '/',

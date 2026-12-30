@@ -432,6 +432,23 @@
 
           <!-- MapLibre GL Target Container -->
           <div id="urbanMapCanvas" class="w-full h-full"></div>
+
+          <!-- Dynamic Weather FX Overlays (non-interactive, pointer-events: none) -->
+          <div id="weatherFxTempTint" aria-hidden="true"></div>
+          <canvas id="weatherFxCanvas" aria-hidden="true"></canvas>
+
+          <!-- Weather FX Corner Toggle Control -->
+          <button
+            type="button"
+            id="weatherFxToggleBtn"
+            aria-pressed="true"
+            title="Toggle real-time animated weather effects (clouds, rain, wind, temperature tint)"
+            class="weather-fx-toggle"
+          >
+            <i data-lucide="wind" class="w-3.5 h-3.5 shrink-0" aria-hidden="true"></i>
+            <span id="weatherFxToggleLabel">Weather FX: ON</span>
+            <span id="weatherFxToggleMeta" class="hidden sm:inline weather-fx-meta"></span>
+          </button>
         </div>
 
         <!-- Map Footer Metadata Bar -->
