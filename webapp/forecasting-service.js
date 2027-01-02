@@ -152,7 +152,9 @@ async function fetchOpenMeteoHourlyBundle(lat = 22.5645, lon = 72.9289) {
     return cached.data;
   }
 
-  const url = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&hourly=temperature_2m,relative_humidity_2m&past_days=7&forecast_days=2&timezone=GMT`;
+  const safeLat = (lat !== '' && lat !== null && lat !== false && Number.isFinite(Number(lat)) && Number(lat) >= -90 && Number(lat) <= 90) ? Number(lat) : 22.5645;
+  const safeLon = (lon !== '' && lon !== null && lon !== false && Number.isFinite(Number(lon)) && Number(lon) >= -180 && Number(lon) <= 180) ? Number(lon) : 72.9289;
+  const url = `https://api.open-meteo.com/v1/forecast?latitude=${safeLat}&longitude=${safeLon}&hourly=temperature_2m,relative_humidity_2m&past_days=7&forecast_days=2&timezone=GMT`;
 
   try {
     const res = await fetch(url, { signal: AbortSignal.timeout(6500) });
@@ -191,6 +193,10 @@ async function fetchOpenMeteoHourlyBundle(lat = 22.5645, lon = 72.9289) {
 
       if (past.length >= 48) {
         const data = { past, future, isLiveApi: true };
+        if (weatherForecastCache.size >= 100) {
+          const oldest = weatherForecastCache.keys().next().value;
+          if (oldest !== undefined) weatherForecastCache.delete(oldest);
+        }
         weatherForecastCache.set(key, { data, timestamp: Date.now() });
         return data;
       }
@@ -230,7 +236,7 @@ async function fetchOpenMeteoHourlyBundle(lat = 22.5645, lon = 72.9289) {
  */
 function loadTrafficDataset() {
   if (!fs.existsSync(TRAFFIC_CSV_PATH)) {
-    throw new Error(`Traffic dataset not found at ${TRAFFIC_CSV_PATH}`);
+    throw new Error('Traffic dataset file not found');
   }
 
   const lines = fs.readFileSync(TRAFFIC_CSV_PATH, 'utf8').split(/\r?\n/).filter(Boolean);
@@ -735,8 +741,14 @@ async function getModuleForecast(options = {}) {
   const horizonKey = HORIZON_MAP[options.horizon] ? options.horizon : '6h';
   const horizonSteps = HORIZON_MAP[horizonKey];
   const modelKey = MODEL_LABELS[options.model] ? options.model : 'ridge_ar';
-  const lat = Number.isFinite(Number(options.lat)) ? Number(options.lat) : 22.5645;
-  const lon = Number.isFinite(Number(options.lon)) ? Number(options.lon) : 72.9289;
+  const rawLat = options.lat;
+  const rawLon = options.lon;
+  const lat = (rawLat !== '' && rawLat !== null && rawLat !== false && rawLat !== undefined && Number.isFinite(Number(rawLat)) && Number(rawLat) >= -90 && Number(rawLat) <= 90)
+    ? Number(rawLat)
+    : 22.5645;
+  const lon = (rawLon !== '' && rawLon !== null && rawLon !== false && rawLon !== undefined && Number.isFinite(Number(rawLon)) && Number(rawLon) >= -180 && Number(rawLon) <= 180)
+    ? Number(rawLon)
+    : 72.9289;
   const forceRefresh = Boolean(options.forceRefresh);
 
   const cacheKey = `${moduleName}:${horizonKey}:${modelKey}:${lat.toFixed(2)},${lon.toFixed(2)}`;
@@ -745,13 +757,22 @@ async function getModuleForecast(options = {}) {
     return cached.data;
   }
 
+  const pruneForecastCache = () => {
+    if (forecastCache.size >= 100) {
+      const oldest = forecastCache.keys().next().value;
+      if (oldest !== undefined) forecastCache.delete(oldest);
+    }
+  };
+
   if (moduleName === 'temperature') {
     const result = await buildTemperatureForecast(horizonKey, horizonSteps, modelKey, lat, lon, options.latestHardwareSensor);
+    pruneForecastCache();
     forecastCache.set(cacheKey, { data: result, timestamp: Date.now() });
     return result;
   }
 
   const result = buildTrafficForecast(horizonKey, horizonSteps, modelKey);
+  pruneForecastCache();
   forecastCache.set(cacheKey, { data: result, timestamp: Date.now() });
   return result;
 }

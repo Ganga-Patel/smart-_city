@@ -32,10 +32,10 @@ const ROOT_DIR = path.resolve(__dirname, '..');
  * Read and parse API keys and configurations directly from the local text files
  */
 function readConfigFromTextFiles() {
-  let firebaseApiKey = 'AIzaSyC6BVnaEqgXYZK2MdRDxSK0lXiLWa7zDDc';
-  let firebaseDbUrl = 'https://smartcity-61fad-default-rtdb.firebaseio.com';
+  let firebaseApiKey = process.env.FIREBASE_API_KEY || '';
+  let firebaseDbUrl = process.env.FIREBASE_DATABASE_URL || 'https://smartcity-61fad-default-rtdb.firebaseio.com';
   let weatherApiKey = process.env.WEATHERSTACK_API_KEY || '';
-  let airApiUrl = 'http://api.waqi.info/feed/anand/?token=demo';
+  let airApiUrl = process.env.WAQI_API_URL || '';
   let trafficApiKey = '';
   let trafficApiUrl = 'https://api.tomtom.com/traffic/services/4/flowSegmentData/absolute/10/json?key=YOUR_API_KEY&point=22.5645,72.9289';
 
@@ -60,9 +60,9 @@ function readConfigFromTextFiles() {
     try {
       const content = fs.readFileSync(weatherAirFilePath, 'utf8');
       
-      // Match 32-character hex API key
-      const keyMatch = content.match(/([a-f0-9]{32})/i);
-      if (keyMatch) weatherApiKey = keyMatch[1].trim();
+      // Match explicitly labeled Weatherstack key first (avoid grabbing unrelated 32-hex tokens like Mappls secrets)
+      const labeledWeatherMatch = content.match(/weather(?:stack)?\s*(?:api\s*)?key\s*[:=\r\n]+\s*([a-f0-9]{32})/i);
+      if (labeledWeatherMatch) weatherApiKey = labeledWeatherMatch[1].trim();
 
       // Match WAQI air API URL if present
       const airMatch = content.match(/https?:\/\/api\.waqi\.info[^\s"']+/i);
@@ -115,14 +115,13 @@ async function fetchAnandExternalData(config) {
     return cachedExternalData.data;
   }
 
-  // 1. Try Weatherstack if API key present
+  // 1. Try Weatherstack if API key present (HTTPS enforced to protect access_key)
   if (config.weatherApiKey) {
-    const weatherstackUrl = `http://api.weatherstack.com/current?access_key=${config.weatherApiKey}&query=${encodeURIComponent(FIXED_CITY_QUERY)}`;
+    const weatherstackUrl = `https://api.weatherstack.com/current?access_key=${encodeURIComponent(config.weatherApiKey)}&query=${encodeURIComponent(FIXED_CITY_QUERY)}`;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), 5000);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), 5000);
       const res = await fetch(weatherstackUrl, { signal: controller.signal });
-      clearTimeout(timeout);
 
       if (res.ok) {
         const data = await res.json();
@@ -183,6 +182,8 @@ async function fetchAnandExternalData(config) {
     }
     } catch (err) {
       console.warn('[ExternalData] Weatherstack attempt:', err.message);
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
@@ -488,13 +489,16 @@ async function fetchFirebaseSensorData(db, firebaseDbUrl) {
     }
   }
 
-  // 2. Direct REST read using databaseURL from API firebase.txt
+  // 2. Direct REST read scoped to /smartcity.json with timeout
   try {
-    const restUrl = `${firebaseDbUrl}/.json`;
-    const res = await fetch(restUrl);
-    if (res.ok) {
-      const raw = await res.json();
-      return normalizeFirebaseData(raw);
+    const base = String(firebaseDbUrl || '').replace(/\/+$/, '');
+    if (base.startsWith('https://')) {
+      const restUrl = `${base}/smartcity.json`;
+      const res = await fetch(restUrl, { signal: AbortSignal.timeout(6000) });
+      if (res.ok) {
+        const raw = await res.json();
+        return normalizeFirebaseData({ smartcity: raw });
+      }
     }
   } catch (err) {
     console.warn('[Firebase] REST read error:', err.message);

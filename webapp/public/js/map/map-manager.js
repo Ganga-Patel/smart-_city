@@ -262,20 +262,22 @@ export class SmartCityMapManager {
         ? `${((tempC * 9/5) + 32).toFixed(1)} °F`
         : `${tempC.toFixed(1)} °C`;
       const displayCondition = weather.condition || 'Partly Cloudy';
-      const icon = weather.icon || 'https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0002_sunny_intervals.png';
-      const rainProb = weather.rainProbability ?? 20;
-      const windSpeed = weather.windSpeed ?? 10;
-      const windDir = weather.windDirection ?? 'W';
-      const humidity = weather.humidity ?? 65;
+      const icon = /^https:\/\//i.test(String(weather.icon || ''))
+        ? String(weather.icon)
+        : 'https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0002_sunny_intervals.png';
+      const rainProb = escapeHtml(String(weather.rainProbability ?? 20));
+      const windSpeed = escapeHtml(String(weather.windSpeed ?? 10));
+      const windDir = escapeHtml(String(weather.windDirection ?? 'W'));
+      const humidity = escapeHtml(String(weather.humidity ?? 65));
 
       weatherSection = `
         <div class="mt-2 pt-2 border-t border-slate-800/80 space-y-2">
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <img src="${icon}" class="w-7 h-7 rounded bg-dark-900 border border-slate-800 p-0.5" alt="Weather">
+              <img src="${escapeHtml(icon)}" class="w-7 h-7 rounded bg-dark-900 border border-slate-800 p-0.5" alt="Weather">
               <div>
                 <div class="text-xs font-bold text-white">${escapeHtml(displayCondition)}</div>
-                <div class="text-[11px] font-mono text-sky-400 font-semibold">${displayTemp}</div>
+                <div class="text-[11px] font-mono text-sky-400 font-semibold">${escapeHtml(displayTemp)}</div>
               </div>
             </div>
             <div class="text-right">
@@ -397,7 +399,7 @@ export class SmartCityMapManager {
       skeleton.innerHTML = `
         <div class="text-center p-6 text-slate-400">
           <i data-lucide="map-pin-off" class="w-8 h-8 text-amber-400 mx-auto mb-2"></i>
-          <div class="text-sm font-semibold text-slate-200">${msg}</div>
+          <div class="text-sm font-semibold text-slate-200">${escapeHtml(msg)}</div>
           <div class="text-xs text-slate-500 mt-1">Check browser WebGL support or network connectivity.</div>
         </div>
       `;

@@ -75,8 +75,8 @@ export class SmartCityWeatherLayer {
     const textEl = document.getElementById('mapWeatherBadgeText');
     const rainEl = document.getElementById('mapWeatherBadgeRain');
 
-    if (iconEl && weather.icon) {
-      iconEl.src = weather.icon;
+    if (iconEl && weather.icon && /^https:\/\//i.test(String(weather.icon))) {
+      iconEl.src = String(weather.icon);
     }
     if (textEl && weather.condition) {
       textEl.textContent = weather.condition;
@@ -92,15 +92,17 @@ export class SmartCityWeatherLayer {
       ? `${((tempC * 9/5) + 32).toFixed(1)} °F`
       : `${tempC.toFixed(1)} °C`;
 
-    const windSpeed = weather.windSpeed ?? 11;
-    const windDir = weather.windDirection ?? 'W';
-    const windDeg = weather.windDegree ?? 270;
-    const pressure = weather.pressure ?? 1004;
-    const humidity = weather.humidity ?? 68;
-    const rainProb = weather.rainProbability ?? 61;
-    const precip = (weather.precipitation ?? weather.rain ?? 0.0).toFixed(1);
+    const windSpeed = escapeHtml(String(weather.windSpeed ?? 11));
+    const windDir = escapeHtml(String(weather.windDirection ?? 'W'));
+    const windDeg = escapeHtml(String(weather.windDegree ?? 270));
+    const pressure = escapeHtml(String(weather.pressure ?? 1004));
+    const humidity = escapeHtml(String(weather.humidity ?? 68));
+    const rainProb = escapeHtml(String(weather.rainProbability ?? 61));
+    const precip = escapeHtml(Number(weather.precipitation ?? weather.rain ?? 0.0).toFixed(1));
     const condition = weather.condition ?? 'Partly Cloudy';
-    const iconUrl = weather.icon || 'https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0003_white_cloud.png';
+    const iconUrl = /^https:\/\//i.test(String(weather.icon || ''))
+      ? String(weather.icon)
+      : 'https://cdn.worldweatheronline.com/images/wsymbols01_png_64/wsymbol_0003_white_cloud.png';
 
     // Update popup HTML
     if (this.popup) {
@@ -121,7 +123,7 @@ export class SmartCityWeatherLayer {
 
           <div class="flex items-center justify-between">
             <div class="flex items-center gap-2">
-              <img src="${iconUrl}" class="w-8 h-8 rounded-lg bg-dark-800 p-0.5 border border-slate-700" alt="Weather">
+              <img src="${escapeHtml(iconUrl)}" class="w-8 h-8 rounded-lg bg-dark-800 p-0.5 border border-slate-700" alt="Weather">
               <div>
                 <div class="text-xs font-bold text-white">${escapeHtml(condition)}</div>
                 <div class="text-[11px] font-mono text-sky-400 font-semibold">${displayTemp}</div>

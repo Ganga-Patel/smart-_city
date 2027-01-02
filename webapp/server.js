@@ -14,7 +14,28 @@ const transitTrackingService = require('./transit-tracking-service');
 const healthcareEmergencyService = require('./healthcare-emergency-service');
 
 const app = express();
+app.disable('x-powered-by');
 const PORT = process.env.PORT || 3000;
+const FIREBASE_DB_URL = process.env.FIREBASE_DATABASE_URL || 'https://smartcity-61fad-default-rtdb.firebaseio.com';
+const ALLOWED_ORIGINS = (process.env.ALLOWED_ORIGINS || '').split(',').map(s => s.trim()).filter(Boolean);
+
+function isValidCoords(lat, lon) {
+  return Number.isFinite(lat) && Number.isFinite(lon) && lat >= -90 && lat <= 90 && lon >= -180 && lon <= 180;
+}
+
+function setBoundedCache(map, key, value, ttlMs, maxSize = 200) {
+  const now = Date.now();
+  if (map.size >= maxSize) {
+    for (const [k, v] of map.entries()) {
+      if (now - v.timestamp >= ttlMs) map.delete(k);
+    }
+    if (map.size >= maxSize) {
+      const oldest = map.keys().next().value;
+      if (oldest !== undefined) map.delete(oldest);
+    }
+  }
+  map.set(key, { data: value, timestamp: now });
+}
 
 // Initialize Firebase Admin SDK
 let db = null;
@@ -33,31 +54,61 @@ try {
   console.error("⚠️ Failed to initialize Firebase Admin SDK:", err.message);
 }
 
-// Middleware for JSON parsing and URL encoding
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Middleware for JSON parsing and URL encoding with explicit payload limits
+app.use(express.json({ limit: '100kb' }));
+app.use(express.urlencoded({ extended: false, limit: '100kb' }));
+app.use((err, req, res, next) => {
+  if (err && err.type === 'entity.parse.failed') {
+    return res.status(400).json({ success: false, error: 'Invalid JSON request body' });
+  }
+  if (err && err.type === 'entity.too.large') {
+    return res.status(413).json({ success: false, error: 'Request payload too large' });
+  }
+  return next(err);
+});
 
-// Aggressive global cache-busting & CORS middleware to guarantee browser and mobile apps never face stale assets or CORS blocks
+// Security headers, cache-control & CORS middleware
 app.use((req, res, next) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
+  res.setHeader('X-Frame-Options', 'SAMEORIGIN');
+  res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+  res.setHeader('Permissions-Policy', 'geolocation=(self), camera=(), microphone=()');
+
+  const reqOrigin = req.headers.origin;
+  if (ALLOWED_ORIGINS.length > 0) {
+    if (reqOrigin && ALLOWED_ORIGINS.includes(reqOrigin)) {
+      res.setHeader('Access-Control-Allow-Origin', reqOrigin);
+      res.setHeader('Vary', 'Origin');
+    }
+  } else {
+    res.setHeader('Access-Control-Allow-Origin', '*');
+  }
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
   res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
-  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-  res.setHeader('Pragma', 'no-cache');
-  res.setHeader('Expires', '0');
-  res.setHeader('Surrogate-Control', 'no-store');
+
+  if (req.path.startsWith('/api/')) {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    res.setHeader('Surrogate-Control', 'no-store');
+  }
+
   if (req.method === 'OPTIONS') {
     return res.sendStatus(204);
   }
   next();
 });
 
-// Serve static files from webapp/public directory with no-cache headers for live dashboard
+// Serve static files (cache icons/logos briefly; keep HTML/JS fresh)
 app.use(express.static(path.join(__dirname, 'public'), {
   setHeaders: (res, filePath) => {
-    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
-    res.setHeader('Pragma', 'no-cache');
-    res.setHeader('Expires', '0');
+    if (/\.(png|jpg|jpeg|svg|webp|ico)$/i.test(filePath)) {
+      res.setHeader('Cache-Control', 'public, max-age=3600');
+    } else {
+      res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+      res.setHeader('Pragma', 'no-cache');
+      res.setHeader('Expires', '0');
+    }
   }
 }));
 
@@ -82,7 +133,7 @@ app.get('/api/dashboard-data', async (req, res) => {
     console.error("Error fetching unified dashboard data:", err);
     res.status(500).json({
       success: false,
-      error: err.message,
+      error: 'Unable to fetch unified dashboard data',
       location: smartcityService.FIXED_LOCATION,
       timestamp: new Date().toISOString()
     });
@@ -163,7 +214,7 @@ const ANAND_LANDMARKS = [
  * and curated local landmarks for Anand, Gujarat.
  */
 app.get('/api/location/search', async (req, res) => {
-  const query = (req.query.q || '').trim();
+  const query = String(req.query.q || '').trim().slice(0, 100);
   if (!query || query.length < 2) {
     return res.json([]);
   }
@@ -187,8 +238,9 @@ app.get('/api/location/search', async (req, res) => {
     const nominatimUrl = `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(query)}&format=json&addressdetails=1&limit=5`;
     const response = await fetch(nominatimUrl, {
       headers: {
-        'User-Agent': 'SmartCityDashboard/1.0 (contact@smartcity.local)'
-      }
+        'User-Agent': 'SmartCityDashboard/1.0'
+      },
+      signal: AbortSignal.timeout(6000)
     });
 
     let externalResults = [];
@@ -215,7 +267,7 @@ app.get('/api/location/search', async (req, res) => {
     });
 
     const finalResults = combined.slice(0, 6);
-    searchCache.set(queryLower, { data: finalResults, timestamp: Date.now() });
+    setBoundedCache(searchCache, queryLower, finalResults, SEARCH_CACHE_TTL_MS, 200);
     res.json(finalResults);
   } catch (err) {
     console.error('Error in /api/location/search:', err.message);
@@ -228,10 +280,12 @@ app.get('/api/location/search', async (req, res) => {
  * Reverse geocodes GPS coordinates to human-readable city, town, or locality name.
  */
 app.get('/api/location/reverse', async (req, res) => {
-  const lat = parseFloat(req.query.lat);
-  const lon = parseFloat(req.query.lon);
+  const rawLat = req.query.lat;
+  const rawLon = req.query.lon;
+  const lat = rawLat !== undefined && rawLat !== '' ? Number(rawLat) : NaN;
+  const lon = rawLon !== undefined && rawLon !== '' ? Number(rawLon) : NaN;
 
-  if (isNaN(lat) || isNaN(lon)) {
+  if (!isValidCoords(lat, lon)) {
     return res.status(400).json({ success: false, error: 'Invalid lat or lon query parameters' });
   }
 
@@ -325,11 +379,13 @@ function degreesToCompass(deg) {
  * Returns real-time weather, air quality, and urban traffic telemetry for any searched coordinates worldwide.
  */
 app.get('/api/location/weather', async (req, res) => {
-  const lat = parseFloat(req.query.lat);
-  const lon = parseFloat(req.query.lon);
-  const name = req.query.name ? String(req.query.name).trim() : 'Searched Location';
+  const rawLat = req.query.lat;
+  const rawLon = req.query.lon;
+  const lat = rawLat !== undefined && rawLat !== '' ? Number(rawLat) : NaN;
+  const lon = rawLon !== undefined && rawLon !== '' ? Number(rawLon) : NaN;
+  const name = req.query.name ? String(req.query.name).trim().slice(0, 120) : 'Searched Location';
 
-  if (isNaN(lat) || isNaN(lon)) {
+  if (!isValidCoords(lat, lon)) {
     return res.status(400).json({ success: false, error: 'Invalid lat or lon query parameters' });
   }
 
@@ -433,11 +489,11 @@ app.get('/api/location/weather', async (req, res) => {
       timestamp: new Date().toISOString()
     };
 
-    locationWeatherCache.set(cacheKey, { data: payload, timestamp: Date.now() });
+    setBoundedCache(locationWeatherCache, cacheKey, payload, LOCATION_WEATHER_TTL_MS, 200);
     res.json(payload);
   } catch (err) {
     console.error(`Error fetching telemetry for [${lat}, ${lon}]:`, err.message);
-    res.status(500).json({ success: false, error: err.message });
+    res.status(500).json({ success: false, error: 'Unable to fetch weather telemetry for location' });
   }
 });
 
@@ -470,20 +526,29 @@ app.get('/api/sensors', async (req, res) => {
     let fullRaw = null;
     if (db) {
       try {
-        const snap = await db.ref('/').once('value');
-        fullRaw = snap.val();
+        const snap = await db.ref('/smartcity').once('value');
+        const smartcityNode = snap.val();
+        if (smartcityNode) fullRaw = { smartcity: smartcityNode };
       } catch (e) {}
     }
     if (!fullRaw) {
       try {
-        const restRes = await fetch('https://smartcity-61fad-default-rtdb.firebaseio.com/.json');
-        if (restRes.ok) fullRaw = await restRes.json();
+        const restRes = await fetch(`${FIREBASE_DB_URL.replace(/\/+$/, '')}/smartcity.json`, {
+          signal: AbortSignal.timeout(6000)
+        });
+        if (restRes.ok) {
+          const smartcityNode = await restRes.json();
+          if (smartcityNode) fullRaw = { smartcity: smartcityNode };
+        }
       } catch (e) {}
     }
-    const normalized = fullRaw ? smartcityService.normalizeFirebaseData(fullRaw) : await smartcityService.fetchFirebaseSensorData(db, 'https://smartcity-61fad-default-rtdb.firebaseio.com');
-    res.json({ success: true, sensors: normalized, raw: fullRaw, timestamp: Date.now() });
+    const normalized = fullRaw
+      ? smartcityService.normalizeFirebaseData(fullRaw)
+      : await smartcityService.fetchFirebaseSensorData(db, FIREBASE_DB_URL);
+    res.json({ success: true, sensors: normalized, timestamp: Date.now() });
   } catch (err) {
-    res.status(500).json({ success: false, error: err.message });
+    console.error('Error in /api/sensors:', err.message);
+    res.status(500).json({ success: false, error: 'Unable to read live sensor telemetry' });
   }
 });
 
@@ -1146,6 +1211,11 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString(),
     service: 'Smart City Unified Dashboard Server'
   });
+});
+
+// Return JSON 404 for unknown API routes instead of HTML fallback
+app.use('/api', (req, res) => {
+  res.status(404).json({ success: false, error: 'API endpoint not found' });
 });
 
 // Fallback to index.html for SPA routing with zero cache

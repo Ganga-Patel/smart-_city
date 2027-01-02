@@ -28,11 +28,7 @@ client_secret*.json
 
 # Environment configuration files
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
-.env.*.local
+.env.*
 !.env.example
 
 # -----------------------------------------------------------------------------
@@ -114,6 +110,10 @@ API wheather and air quality.txt
 01 smart-_city-main/
 01 smartcity/
 
-# Phase A-F IoT firmware secrets & Fog store-and-forward queue
-SENSOR/*/secrets.h
+# Phase A-F IoT firmware secrets & generated runtime logs
+**/secrets.h
 data/fog_queue.jsonl
+data/security_incidents.jsonl
+data/emergency_dispatch_log.jsonl
+data/parking_events.jsonl
+data/transit_gps_history.jsonl

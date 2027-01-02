@@ -90,16 +90,18 @@ class WeatherAirDashboard {
     this.initChartThemeObserver();
     this.applyAllChartsTheme();
 
-    // Check for deep-link focus target from /services ("Locate on Map")
+    // Check for deep-link focus target from /services or /mobility ("Locate on Map")
     const urlParams = new URLSearchParams(window.location.search);
     const focusType = urlParams.get('focusType');
     const focusLat = parseFloat(urlParams.get('lat'));
     const focusLon = parseFloat(urlParams.get('lon'));
+    const isValidFocusCoords =
+      Number.isFinite(focusLat) && Number.isFinite(focusLon) &&
+      focusLat >= -90 && focusLat <= 90 && focusLon >= -180 && focusLon <= 180;
     const hasMapFocus =
-      focusType === 'healthcare' &&
+      (focusType === 'healthcare' || focusType === 'transit') &&
       document.getElementById('urbanMapCanvas') &&
-      Number.isFinite(focusLat) &&
-      Number.isFinite(focusLon);
+      isValidFocusCoords;
 
     if (hasMapFocus) {
       const placeLabels = {
@@ -108,12 +110,13 @@ class WeatherAirDashboard {
         vadodara_central: 'Vadodara Central (SSG)'
       };
       const focusPlaceId = urlParams.get('placeId') || '';
-      const focusName = urlParams.get('name') || '';
-      const focusId = urlParams.get('focusId') || '';
+      const rawFocusName = String(urlParams.get('name') || '').trim().slice(0, 120);
+      const focusName = rawFocusName.replace(/[<>]/g, '');
+      const focusId = String(urlParams.get('focusId') || '').trim().slice(0, 80);
       const areaName = placeLabels[focusPlaceId] || focusName || 'Selected Location';
 
       this.pendingMapFocus = {
-        type: 'healthcare',
+        type: focusType,
         id: focusId,
         lat: focusLat,
         lon: focusLon,
@@ -121,18 +124,21 @@ class WeatherAirDashboard {
         placeId: placeLabels[focusPlaceId] ? focusPlaceId : 'custom'
       };
 
-      if (this.mapState) {
-        this.mapState.setLayerActive('healthcare', true);
-      }
-      const healthToggle = document.getElementById('layerToggleHealthcare');
-      if (healthToggle) healthToggle.checked = true;
-
-      if (this.mapLayers?.healthcareLayer) {
-        this.mapLayers.healthcareLayer.focusFacility(focusId, {
-          lat: focusLat,
-          lon: focusLon,
-          name: focusName
-        });
+      if (focusType === 'healthcare') {
+        if (this.mapState) this.mapState.setLayerActive('healthcare', true);
+        const healthToggle = document.getElementById('layerToggleHealthcare');
+        if (healthToggle) healthToggle.checked = true;
+        if (this.mapLayers?.healthcareLayer) {
+          this.mapLayers.healthcareLayer.focusFacility(focusId, {
+            lat: focusLat,
+            lon: focusLon,
+            name: focusName
+          });
+        }
+      } else if (focusType === 'transit') {
+        if (this.mapState) this.mapState.setLayerActive('transit', true);
+        const transitToggle = document.getElementById('layerToggleTransit');
+        if (transitToggle) transitToggle.checked = true;
       }
 
       if (window.history?.replaceState) {
@@ -299,6 +305,112 @@ class WeatherAirDashboard {
         });
       }
 
+      // 8. Wire the remaining /map simulation toolbar buttons (active when their dedicated pages are not mounted)
+      if (!document.getElementById('smartParkingSection')) {
+        const mapParkBtn = document.getElementById('mapSimulateParkingBtn');
+        if (mapParkBtn) {
+          mapParkBtn.addEventListener('click', async () => {
+            mapParkBtn.disabled = true;
+            try {
+              const res = await fetch('/api/parking/simulate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ eventsCount: 1 })
+              });
+              if (res.ok) {
+                const payload = await res.json();
+                if (payload.summary) this.mapLayers?.updateParkingLots(payload.summary);
+              }
+            } catch (err) {
+              console.warn('[Map] Parking simulate failed:', err.message);
+            } finally {
+              mapParkBtn.disabled = false;
+            }
+          });
+        }
+      }
+
+      if (!document.getElementById('fogSecuritySection')) {
+        const mapAtkBtn = document.getElementById('mapSimulateAttackBtn');
+        if (mapAtkBtn) {
+          mapAtkBtn.addEventListener('click', async () => {
+            mapAtkBtn.disabled = true;
+            try {
+              const res = await fetch('/api/security/simulate-attack', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ attackType: 'sensor_spoof', nodeId: 'node_02' })
+              });
+              if (res.ok) {
+                await this.fetchAndRenderLiveNodes();
+              }
+            } catch (err) {
+              console.warn('[Map] Attack simulate failed:', err.message);
+            } finally {
+              mapAtkBtn.disabled = false;
+            }
+          });
+        }
+      }
+
+      if (!document.getElementById('transitTrackingSection')) {
+        const mapStepBtn = document.getElementById('mapStepTransitBtn');
+        const mapAutoBtn = document.getElementById('mapAutoTransitBtn');
+        const runTransitSim = async (action) => {
+          const res = await fetch('/api/transit/simulate', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ action })
+          });
+          if (res.ok) {
+            const payload = await res.json();
+            this.mapLayers?.updateTransitFleet(payload);
+            if (mapAutoBtn && typeof payload.autoRunning === 'boolean') {
+              mapAutoBtn.textContent = payload.autoRunning ? 'Stop Auto' : 'Auto Drive';
+              mapAutoBtn.dataset.running = String(payload.autoRunning);
+            }
+          }
+        };
+        if (mapStepBtn) {
+          mapStepBtn.addEventListener('click', async () => {
+            mapStepBtn.disabled = true;
+            try { await runTransitSim('step'); } catch (err) { console.warn('[Map] Transit step failed:', err.message); }
+            finally { mapStepBtn.disabled = false; }
+          });
+        }
+        if (mapAutoBtn) {
+          mapAutoBtn.addEventListener('click', async () => {
+            const isRunning = mapAutoBtn.dataset.running === 'true';
+            mapAutoBtn.disabled = true;
+            try { await runTransitSim(isRunning ? 'stop' : 'start'); } catch (err) { console.warn('[Map] Transit auto failed:', err.message); }
+            finally { mapAutoBtn.disabled = false; }
+          });
+        }
+      }
+
+      // 9. Make clickable HUD summary cards on /map navigate to their dedicated pages
+      const hudNavLinks = [
+        { id: 'hudParkingCard', sectionId: 'smartParkingSection', href: '/services' },
+        { id: 'hudSecurityCard', sectionId: 'fogSecuritySection', href: '/security' },
+        { id: 'hudTransitCard', sectionId: 'transitTrackingSection', href: '/mobility' },
+        { id: 'hudHealthcareCard', sectionId: 'healthcareEmergencySection', href: '/services' }
+      ];
+      hudNavLinks.forEach(({ id, sectionId, href }) => {
+        if (document.getElementById(sectionId)) return;
+        const card = document.getElementById(id);
+        if (!card) return;
+        card.setAttribute('role', 'link');
+        card.setAttribute('tabindex', '0');
+        const go = () => { window.location.href = href; };
+        card.addEventListener('click', go);
+        card.addEventListener('keydown', (e) => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            go();
+          }
+        });
+      });
+
       if (window.lucide) {
         window.lucide.createIcons();
       }
@@ -344,7 +456,8 @@ class WeatherAirDashboard {
           const lat = pos.coords.latitude;
           const lon = pos.coords.longitude;
           try {
-            const res = await fetch(`/api/location/reverse?lat=${lat}&lon=${lon}`);
+            const res = await fetch(`/api/location/reverse?lat=${encodeURIComponent(lat)}&lon=${encodeURIComponent(lon)}`);
+            if (!res.ok) throw new Error(`HTTP ${res.status}`);
             const rev = await res.json();
             const name = rev.name || 'My Location';
             const loc = {
@@ -428,15 +541,17 @@ class WeatherAirDashboard {
 
     await this.fetchData(true);
     await this.fetchAndRenderForecast();
-    const healthOpts = this.pendingMapFocus?.placeId && this.pendingMapFocus.placeId !== 'custom'
-      ? { placeId: this.pendingMapFocus.placeId }
-      : {
-          placeId: 'custom',
-          lat: loc.lat,
-          lon: loc.lon,
-          name: loc.display_name || loc.name
-        };
-    await this.fetchHealthcareNearby(healthOpts);
+    if (document.getElementById('healthcareEmergencySection') || document.getElementById('urbanMapCanvas')) {
+      const healthOpts = this.pendingMapFocus?.placeId && this.pendingMapFocus.placeId !== 'custom'
+        ? { placeId: this.pendingMapFocus.placeId }
+        : {
+            placeId: 'custom',
+            lat: loc.lat,
+            lon: loc.lon,
+            name: loc.display_name || loc.name
+          };
+      await this.fetchHealthcareNearby(healthOpts);
+    }
     if (this.pendingMapFocus?.type === 'healthcare') {
       const f = this.pendingMapFocus;
       this.pendingMapFocus = null;
@@ -445,6 +560,10 @@ class WeatherAirDashboard {
         lon: f.lon,
         name: f.name
       });
+    } else if (this.pendingMapFocus?.type === 'transit') {
+      const f = this.pendingMapFocus;
+      this.pendingMapFocus = null;
+      this.mapManager?.flyTo(f.lon, f.lat, 15.0);
     }
   }
 
@@ -688,9 +807,10 @@ class WeatherAirDashboard {
     if (condTextEl) condTextEl.textContent = weather.condition || 'Partly Cloudy';
 
     const iconImg = document.getElementById('weatherConditionIcon');
-    if (iconImg && weather.icon) {
-      iconImg.src = weather.icon;
+    if (iconImg && weather.icon && /^https:\/\//i.test(String(weather.icon))) {
+      iconImg.src = String(weather.icon);
       iconImg.alt = weather.condition || 'Weather';
+      iconImg.classList.remove('hidden');
     }
 
     const windSpeedEl = document.getElementById('weatherWindSpeed');
@@ -1555,7 +1675,8 @@ class WeatherAirDashboard {
         const icon = document.getElementById('forecastEvalIcon');
         if (icon) icon.classList.add('animate-spin');
         try {
-          await fetch('/api/forecast/evaluate', { method: 'POST' });
+          const evalRes = await fetch('/api/forecast/evaluate', { method: 'POST' });
+          if (!evalRes.ok) throw new Error(`HTTP ${evalRes.status}`);
           await this.fetchAndRenderForecast(true);
         } catch (err) {
           console.warn('Forecast evaluation failed:', err.message);
@@ -2170,10 +2291,10 @@ class WeatherAirDashboard {
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div class="text-sm font-bold text-white">${escapeHtml(lot.name)}</div>
-                <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(lot.address)} &bull; ${lot.lat.toFixed(4)}° N, ${lot.lon.toFixed(4)}° E</div>
+                <div class="text-[11px] text-slate-400 font-mono">${escapeHtml(lot.address)} &bull; ${typeof lot.lat === 'number' && typeof lot.lon === 'number' ? `${lot.lat.toFixed(4)}° N, ${lot.lon.toFixed(4)}° E` : 'Anand Sector'}</div>
               </div>
               <span class="px-2.5 py-0.5 rounded-full border text-[11px] font-mono font-bold ${statusCls}">
-                ${lot.availableSlots}/${lot.totalSlots} Free (${lot.status})
+                ${Number(lot.availableSlots) || 0}/${Number(lot.totalSlots) || 0} Free (${escapeHtml(String(lot.status || 'OPEN'))})
               </span>
             </div>
             <div class="flex flex-wrap gap-1.5">
@@ -2652,12 +2773,17 @@ class WeatherAirDashboard {
 
     if (pickBtn) {
       pickBtn.addEventListener('click', () => {
+        const mapSection = document.getElementById('urbanMapSection');
+        if (!mapSection) {
+          window.location.href = '/map';
+          return;
+        }
         this.isPickingCitizenLocation = !this.isPickingCitizenLocation;
         pickBtn.textContent = this.isPickingCitizenLocation ? 'Click Map Now...' : 'Pick on Map';
         pickBtn.classList.toggle('bg-emerald-500/25', this.isPickingCitizenLocation);
         pickBtn.classList.toggle('text-emerald-300', this.isPickingCitizenLocation);
         if (this.isPickingCitizenLocation) {
-          document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          mapSection.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       });
     }
@@ -2948,6 +3074,16 @@ class WeatherAirDashboard {
           if (map && Number.isFinite(lat) && Number.isFinite(lon)) {
             document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
             map.flyTo({ center: [lon, lat], zoom: 14.5, essential: true });
+            return;
+          }
+          if (Number.isFinite(lat) && Number.isFinite(lon)) {
+            const params = new URLSearchParams({
+              focusType: 'transit',
+              lat: String(lat),
+              lon: String(lon),
+              name: 'City Bus Live Position'
+            });
+            window.location.href = `/map?${params.toString()}`;
           }
         });
       });
@@ -3021,9 +3157,12 @@ class WeatherAirDashboard {
               if (banner) {
                 banner.classList.remove('hidden');
                 banner.innerHTML = `
-                  <span>🚨 <b>108 Emergency Dispatch Route Active:</b> From <b>${escapeHtml(d.origin.name)}</b> → <b>${escapeHtml(d.responder.name)}</b> (${d.responder.distanceKm} km, ~${d.responder.ambulanceEtaMin} min drive)</span>
-                  <button type="button" onclick="this.parentElement.classList.add('hidden')" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40 cursor-pointer">Dismiss</button>
+                  <span>🚨 <b>108 Emergency Dispatch Route Active:</b> From <b>${escapeHtml(d.origin.name)}</b> → <b>${escapeHtml(d.responder.name)}</b> (${escapeHtml(String(d.responder.distanceKm))} km, ~${escapeHtml(String(d.responder.ambulanceEtaMin))} min drive)</span>
+                  <button type="button" id="healthHazardDismissBtn" class="px-2 py-0.5 rounded bg-rose-500/20 text-rose-200 border border-rose-500/40 cursor-pointer">Dismiss</button>
                 `;
+                document.getElementById('healthHazardDismissBtn')?.addEventListener('click', () => {
+                  banner.classList.add('hidden');
+                });
               }
               document.getElementById('urbanMapSection')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               this.mapManager?.flyTo(d.responder.lon, d.responder.lat, 14);

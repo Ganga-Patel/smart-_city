@@ -549,6 +549,10 @@ class FogSecurityService {
 
   getOrCreateNodeState(nodeId) {
     if (!this.nodeStates.has(nodeId)) {
+      if (this.nodeStates.size >= 500) {
+        const oldestKey = this.nodeStates.keys().next().value;
+        if (oldestKey !== undefined) this.nodeStates.delete(oldestKey);
+      }
       this.nodeStates.set(nodeId, {
         nodeId,
         trustScore: 100,
@@ -569,8 +573,11 @@ class FogSecurityService {
   /**
    * Extract the 8 live behavioral/physical features for a canonical packet.
    */
-  extractLiveFeatures(canonical, nodeState, peerNodesMap) {
-    const now = Number.isFinite(canonical.timestamp) ? canonical.timestamp : Date.now();
+  extractLiveFeatures(canonical, nodeState, peerNodesMap, options = {}) {
+    const serverNow = Date.now();
+    const clientTs = Number.isFinite(canonical.timestamp) ? canonical.timestamp : serverNow;
+    // Prevent spoofed future/past timestamps from bypassing rate-limit or teleport checks
+    const now = options.trustedSimulator ? clientTs : Math.min(serverNow, Math.max(serverNow - 10 * 60 * 1000, clientTs));
     const history = nodeState.history;
     const prev = history[history.length - 1] || null;
 
@@ -637,12 +644,11 @@ class FogSecurityService {
     }
     const rollingFlatness = flatRun >= 4 ? clamp(4.2 + (flatRun - 4) * 1.1, 0, 8.5) : clamp(flatRun * 0.35, 0, 1.5);
 
-    // Implied GPS jump velocity (km/h); allow local intra-Anand patrol clicks (< 10 km) cleanly
+    // Implied GPS jump velocity (km/h); only allow internal trusted simulator patrols to bypass jump check
     let gpsVelocityKmh = 18.5;
     if (prev && isValidCoordinates(prev.lat, prev.lon) && isValidCoordinates(canonical.location?.lat, canonical.location?.lon)) {
       const distKm = haversineKm(prev.lat, prev.lon, canonical.location.lat, canonical.location.lon);
-      const isSimulatedPatrol =
-        canonical.meta?.ingestPath === 'fog-simulator' || canonical.meta?.ingestPath === 'fog-offline-test';
+      const isSimulatedPatrol = Boolean(options.trustedSimulator);
       if (distKm > 10 && !isSimulatedPatrol) {
         const hours = Math.max(dtMs / 3600000, 1 / 3600);
         gpsVelocityKmh = clamp(distKm / hours, 0, 900);
@@ -711,10 +717,10 @@ class FogSecurityService {
    * Evaluate an incoming canonical packet at the Fog security gate.
    * Returns { allowCloudSync, trustScore, securityState, anomalyScore, attackType, ... }.
    */
-  evaluatePacket(canonical, peerNodesMap = null) {
+  evaluatePacket(canonical, peerNodesMap = null, options = {}) {
     const t0 = performance.now();
     const state = this.getOrCreateNodeState(canonical.nodeId);
-    const features = this.extractLiveFeatures(canonical, state, peerNodesMap);
+    const features = this.extractLiveFeatures(canonical, state, peerNodesMap, options);
     const clusterScore = this.scoreSampleWithModel(features);
     const diag = this.diagnoseAttack(features, canonical);
     const combinedAnomaly = diag.detected ? Math.max(clusterScore, diag.severity) : clusterScore;
@@ -838,7 +844,23 @@ class FogSecurityService {
   }
 
   getNodeSecurity(nodeId) {
-    return this.formatNodeSecurity(this.getOrCreateNodeState(nodeId), 0);
+    const existing = this.nodeStates.get(nodeId);
+    if (!existing) {
+      return {
+        nodeId,
+        trustScore: 100,
+        securityState: 'TRUSTED',
+        anomalyScore: 0,
+        attackType: 'NONE',
+        attackReason: '',
+        blockedCount: 0,
+        evaluatedCount: 0,
+        lastEvaluatedAt: null,
+        quarantinedAt: null,
+        evalMs: 0
+      };
+    }
+    return this.formatNodeSecurity(existing, 0);
   }
 
   getSecurityStatus() {

@@ -159,8 +159,12 @@ class ParkingFogService {
     let occupied;
     if (typeof raw.occupied === 'boolean') {
       occupied = raw.occupied;
-    } else if (raw.rawSensor !== undefined && raw.rawSensor !== null) {
-      occupied = parseInt(raw.rawSensor, 10) === 0; // Active-low IR
+    } else if (raw.rawSensor !== undefined && raw.rawSensor !== null && raw.rawSensor !== '') {
+      const numRaw = Number(raw.rawSensor);
+      if (!Number.isFinite(numRaw) || (numRaw !== 0 && numRaw !== 1)) {
+        throw new Error('Invalid rawSensor value (expected 0 or 1)');
+      }
+      occupied = numRaw === 0; // Active-low IR
     } else {
       occupied = !slot.occupied; // Toggle if neither provided
     }
@@ -173,8 +177,8 @@ class ParkingFogService {
       slotId,
       occupied,
       rawSensor,
-      sensorType: String(raw.sensorType || 'HW-201-IR'),
-      source: String(raw.source || 'fog-http'),
+      sensorType: String(raw.sensorType || 'HW-201-IR').slice(0, 40),
+      source: String(raw.source || 'fog-http').slice(0, 40),
       sentAtMs
     };
   }
@@ -428,29 +432,30 @@ class ParkingFogService {
     const lot = this.lots.get(lotId);
     const originalStates = lot.slots.map((s) => ({ ...s }));
 
-    // 1. Benchmark Local Fog Fast Path
+    // 1. Benchmark Local Fog Fast Path (always restore original bay states via finally)
     const fogSamples = [];
-    for (let i = 0; i < iterations; i++) {
-      const slot = lot.slots[i % lot.slots.length];
-      const t0 = performance.now();
-      const res = this.ingestParkingEvent(
-        {
-          lotId,
-          slotId: slot.slotId,
-          rawSensor: i % 2,
-          sensorType: 'HW-201-IR',
-          source: 'fog-benchmark',
-          sentAtMs: Date.now()
-        },
-        { skipLog: true, skipCloudMirror: true, silent: true }
-      );
-      // Include JSON payload encoding cost for SSE delivery
-      JSON.stringify({ type: 'parking', lot: res.lot, event: res.event });
-      fogSamples.push(performance.now() - t0);
+    try {
+      for (let i = 0; i < iterations; i++) {
+        const slot = lot.slots[i % lot.slots.length];
+        const t0 = performance.now();
+        const res = this.ingestParkingEvent(
+          {
+            lotId,
+            slotId: slot.slotId,
+            rawSensor: i % 2,
+            sensorType: 'HW-201-IR',
+            source: 'fog-benchmark',
+            sentAtMs: Date.now()
+          },
+          { skipLog: true, skipCloudMirror: true, silent: true }
+        );
+        // Include JSON payload encoding cost for SSE delivery
+        JSON.stringify({ type: 'parking', lot: res.lot, event: res.event });
+        fogSamples.push(performance.now() - t0);
+      }
+    } finally {
+      lot.slots = originalStates;
     }
-
-    // Restore initial bay states after benchmark loop
-    lot.slots = originalStates;
 
     const fogStats = summarizeLatencies(fogSamples);
 

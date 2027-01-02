@@ -240,7 +240,9 @@ class HealthcareEmergencyService {
     let cachedHit = false;
 
     const cached = this.cache.get(cacheKey);
-    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS && !query.refresh) {
+    // Allow force-refresh with a 10s cooldown to prevent outbound Overpass hammering
+    const forceRefreshAllowed = Boolean(query.refresh) && (!cached || Date.now() - cached.fetchedAt >= 10000);
+    if (cached && Date.now() - cached.fetchedAt < CACHE_TTL_MS && !forceRefreshAllowed) {
       rawFacilities = cached.facilities;
       dataSource = cached.source;
       cachedHit = true;
@@ -266,6 +268,10 @@ class HealthcareEmergencyService {
           throw new Error('Overpass returned 0 amenities within radius');
         }
         dataSource = 'overpass-live';
+        if (!this.cache.has(cacheKey) && this.cache.size >= 100) {
+          const oldestKey = this.cache.keys().next().value;
+          if (oldestKey !== undefined) this.cache.delete(oldestKey);
+        }
         this.cache.set(cacheKey, { fetchedAt: Date.now(), facilities: rawFacilities, source: dataSource });
       } catch (err) {
         // Fallback cleanly to verified nearby catalog within 20 km (or closest available)
@@ -312,7 +318,8 @@ class HealthcareEmergencyService {
 
   async previewEmergencyDispatch(body = {}) {
     const nearby = await this.getNearbyHealthcare(body);
-    const incidentType = body.incidentType || 'medical';
+    const allowedIncidentTypes = new Set(['medical', 'fire_gas', 'police']);
+    const incidentType = allowedIncidentTypes.has(body.incidentType) ? body.incidentType : 'medical';
     const responder =
       incidentType === 'fire_gas'
         ? nearby.nearestEmergency.fireStation || nearby.nearestEmergency.hospital

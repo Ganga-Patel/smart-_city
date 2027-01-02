@@ -174,12 +174,13 @@ export class AlertService {
 
     const tagColor = colorClasses[color] || 'text-emerald-400';
 
+    const escape = (s) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
     const div = document.createElement('div');
     div.className = 'p-2 rounded bg-dark-800/60 border border-slate-800/80 text-slate-300 flex items-start gap-2 animate-fadeIn';
     div.innerHTML = `
-      <span class="text-[10px] text-slate-500">${time}</span>
-      <span class="${tagColor} font-semibold">[${tag}]</span>
-      <span class="text-slate-300">${message}</span>
+      <span class="text-[10px] text-slate-500">${escape(time)}</span>
+      <span class="${tagColor} font-semibold">[${escape(tag)}]</span>
+      <span class="text-slate-300">${escape(message)}</span>
     `;
 
     container.prepend(div);

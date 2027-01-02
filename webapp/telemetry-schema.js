@@ -7,10 +7,19 @@
  *   - Fog Gateway (bridge.js / fog-gateway-service.js)
  *   - Cloud Backend (webapp/server.js) & Web/Mobile Maps
  *
- * Active-Low Digital Polarity Rule:
- *   - Rain DO: 0 = Rain Detected, 1 = Clear & Dry
- *   - MQ-2 DO: 0 = Gas Alert (480 PPM eq.), 1 = Safe Ambient (120 PPM eq.)
+ * Hardware Digital Polarity Rule (Verified):
+ *   - Rain DO: 0 = Clear & Dry, 1 = Rain Detected (active-HIGH)
+ *   - MQ-2 DO: 0 = Gas Alert (480 PPM eq.), 1 = Safe Ambient (120 PPM eq.) (active-LOW)
  */
+
+const SAFE_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
+
+function sanitizeNodeId(rawId, fallback = 'node_01') {
+  const str = String(rawId || '').trim();
+  if (SAFE_ID_REGEX.test(str)) return str;
+  const cleaned = str.replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64);
+  return cleaned || fallback;
+}
 
 const DEFAULT_ANAND_COORDS = {
   lat: 22.5645,
@@ -44,7 +53,7 @@ function normalizeTelemetryPacket(raw = {}, defaults = {}) {
   const now = Date.now();
   const src = raw && typeof raw === 'object' ? raw : {};
 
-  const nodeId = String(src.nodeId || defaults.nodeId || (src.sensor ? 'simulation_node' : 'node_01')).trim();
+  const nodeId = sanitizeNodeId(src.nodeId || defaults.nodeId || (src.sensor ? 'simulation_node' : 'node_01'));
   const layer = String(src.layer || defaults.layer || 'edge');
 
   // Extract coordinates from canonical `location`, `gps`, `GPS`, or flat lat/lon

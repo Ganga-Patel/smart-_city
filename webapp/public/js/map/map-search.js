@@ -158,7 +158,7 @@ export class SmartCityMapSearch {
             </div>
           </div>
           <span class="text-[10px] font-mono text-slate-500 px-1.5 py-0.5 rounded bg-dark-900 border border-slate-800 flex-shrink-0 uppercase">
-            ${item.type || 'place'}
+            ${escapeHtml(item.type || 'place')}
           </span>
         </div>
       `;

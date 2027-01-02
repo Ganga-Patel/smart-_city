@@ -142,8 +142,8 @@ function parseWeatherFile() {
   }
 
   // Fallback defaults if file had invalid or blank numbers
-  if (temperature === null) temperature = 29.4;
-  if (humidity === null) humidity = 62.0;
+  if (!Number.isFinite(temperature)) temperature = 29.4;
+  if (!Number.isFinite(humidity)) humidity = 62.0;
 
   return {
     success: true,
@@ -165,7 +165,7 @@ async function callWeatherstackApi(queryLocation) {
   if (!WEATHERSTACK_API_KEY) {
     throw new Error('WEATHERSTACK_API_KEY is not configured');
   }
-  const url = `http://api.weatherstack.com/current?access_key=${WEATHERSTACK_API_KEY}&query=${encodeURIComponent(queryLocation)}`;
+  const url = `https://api.weatherstack.com/current?access_key=${encodeURIComponent(WEATHERSTACK_API_KEY)}&query=${encodeURIComponent(queryLocation)}`;
   
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 8000);
@@ -418,6 +418,14 @@ async function getSmartCityWeather(options = {}) {
  * Update weather.txt with new values (used by UI Quick Editor or Edge Simulation)
  */
 function updateWeatherFile(newTemp, newHumidity) {
+  const tempVal = Number(newTemp);
+  const humVal = Number(newHumidity);
+  if (!Number.isFinite(tempVal) || tempVal < -50 || tempVal > 80) {
+    throw new Error('Invalid temperature value');
+  }
+  if (!Number.isFinite(humVal) || humVal < 0 || humVal > 100) {
+    throw new Error('Invalid humidity value');
+  }
   const filePath = getWeatherFilePath();
   const timestamp = new Date().toISOString();
 
@@ -426,8 +434,8 @@ function updateWeatherFile(newTemp, newHumidity) {
     '# Smart City Weather Station Telemetry File',
     '# Data Source: Local Sensor Station / Edge Node',
     '# ==========================================',
-    `Temperature: ${parseFloat(newTemp).toFixed(1)} °C`,
-    `Humidity: ${parseFloat(newHumidity).toFixed(1)} %`,
+    `Temperature: ${tempVal.toFixed(1)} °C`,
+    `Humidity: ${humVal.toFixed(1)} %`,
     '',
     '# Metadata',
     `Last_Updated: ${timestamp}`,

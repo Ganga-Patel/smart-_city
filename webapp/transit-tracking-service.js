@@ -532,7 +532,7 @@ class TransitTrackingService {
    */
   ingestVehicleGps(payload = {}, options = {}) {
     const rawId = payload.vehicleId || payload.busId || 'BUS-101';
-    const vehicleId = String(rawId).trim();
+    const vehicleId = String(rawId).trim().replace(/[^A-Za-z0-9_-]/g, '').slice(0, 64) || 'BUS-101';
     const lat = Number(payload.lat ?? payload.latitude);
     const lon = Number(payload.lon ?? payload.longitude);
 
@@ -582,33 +582,49 @@ class TransitTrackingService {
       if (trail.length > MAX_TRAIL_POINTS) trail.shift();
     }
 
+    const maxSegIdx = Math.max(0, route.stops.length - 2);
+    const rawSegIdx = Number.isInteger(payload.segmentIndex) ? payload.segmentIndex : (existing?.segmentIndex ?? 0);
+    const clampedSegIdx = Math.max(0, Math.min(maxSegIdx, rawSegIdx));
+    const rawSegProg = Number.isFinite(Number(payload.segmentProgress)) ? Number(payload.segmentProgress) : (existing?.segmentProgress ?? 0);
+    const clampedSegProg = Math.max(0, Math.min(1, rawSegProg));
+    const clampedSpeed = Math.max(0, Math.min(140, speedKmh));
+    const clampedHeading = ((headingDeg % 360) + 360) % 360;
+    const rawCap = Math.max(1, Math.min(200, Math.round(Number(payload.capacity) || existing?.capacity || 45)));
+    const rawPax = Number.isFinite(Number(payload.passengers ?? payload.passengerCount))
+      ? Math.round(Number(payload.passengers ?? payload.passengerCount))
+      : (existing?.passengers ?? 22);
+    const clampedPax = Math.max(0, Math.min(rawCap, rawPax));
+    const clampedSats = Math.max(0, Math.min(40, Math.round(Number(payload.satellites) || existing?.satellites || 9)));
+
     const updated = {
       vehicleId,
-      label: payload.label || existing?.label || `Transit ${vehicleId}`,
-      vehicleType: payload.vehicleType || existing?.vehicleType || 'city-bus',
+      label: String(payload.label || existing?.label || `Transit ${vehicleId}`).slice(0, 80),
+      vehicleType: String(payload.vehicleType || existing?.vehicleType || 'city-bus').slice(0, 32),
       routeId: route.routeId,
       routeName: route.routeName,
       routeColor: route.color,
-      segmentIndex: Number.isInteger(payload.segmentIndex) ? payload.segmentIndex : (existing?.segmentIndex ?? 0),
-      segmentProgress: Number.isFinite(payload.segmentProgress) ? payload.segmentProgress : (existing?.segmentProgress ?? 0),
+      segmentIndex: clampedSegIdx,
+      segmentProgress: clampedSegProg,
       direction: payload.direction === -1 || payload.direction === 1 ? payload.direction : (existing?.direction ?? 1),
       lat: round(lat, 6),
       lon: round(lon, 6),
-      speedKmh: round(speedKmh, 1),
-      headingDeg: round(headingDeg, 1),
+      speedKmh: round(clampedSpeed, 1),
+      headingDeg: round(clampedHeading, 1),
       nextStopIndex,
       nextStopName: route.stops[nextStopIndex]?.name || 'Terminus',
-      passengers: Number.isFinite(Number(payload.passengers ?? payload.passengerCount))
-        ? Number(payload.passengers ?? payload.passengerCount)
-        : (existing?.passengers ?? 22),
-      capacity: Number(payload.capacity) || existing?.capacity || 45,
-      satellites: Number(payload.satellites) || existing?.satellites || 9,
-      source: payload.source || 'gps-ingest',
+      passengers: clampedPax,
+      capacity: rawCap,
+      satellites: clampedSats,
+      source: String(payload.source || 'gps-ingest').slice(0, 40),
       lastUpdatedAt: new Date(now).toISOString(),
       lastUpdatedMs: now,
       trail
     };
 
+    if (!this.vehicles.has(vehicleId) && this.vehicles.size >= 200) {
+      const oldestKey = this.vehicles.keys().next().value;
+      if (oldestKey !== undefined) this.vehicles.delete(oldestKey);
+    }
     this.vehicles.set(vehicleId, updated);
     this.appendHistoryRecord({
       timestamp: updated.lastUpdatedAt,

@@ -608,10 +608,10 @@ export class SmartCityMapLayers {
       locBadge = 'ACTIVE';
     }
 
-    // Update Header
+    // Update Header (use textContent to prevent DOM XSS from URL/Nominatim display_name)
     nameEl.textContent = locName;
     nameEl.title = locName;
-    if (subtitleEl) subtitleEl.innerHTML = locSubtitle;
+    if (subtitleEl) subtitleEl.textContent = locSubtitle;
     if (badgeEl) badgeEl.textContent = locBadge;
 
     // =========================================================================
@@ -623,8 +623,8 @@ export class SmartCityMapLayers {
         ? `${((tempC * 9 / 5) + 32).toFixed(1)} °F`
         : `${tempC.toFixed(1)} °C`;
 
-      if (weatherIconEl && weather.icon) {
-        weatherIconEl.src = weather.icon;
+      if (weatherIconEl && weather.icon && /^https:\/\//i.test(String(weather.icon))) {
+        weatherIconEl.src = String(weather.icon);
       }
       if (weatherConditionEl) {
         weatherConditionEl.textContent = weather.condition || 'Clear / Sunny';

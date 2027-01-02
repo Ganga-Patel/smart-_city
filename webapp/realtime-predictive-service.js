@@ -353,6 +353,7 @@ class RealtimePredictiveEngine {
 
     if (preset === 'reset') {
       this.state.temperature = createModuleState('°C');
+      this.state.humidity = createModuleState('%');
       this.state.traffic = createModuleState('km/h');
       this.state.aqi = createModuleState('AQI');
       this.notifySubscribers();
@@ -431,15 +432,24 @@ class RealtimePredictiveEngine {
       return { preset, activeModule: targetMod, summary: this.getPredictiveSummary(targetMod) };
     }
 
-    if (customPayload && customPayload.module && Number.isFinite(Number(customPayload.value))) {
-      const startMs = getNextStartMs(customPayload.module);
-      this.pushTick(customPayload.module, Number(customPayload.value), {
+    if (
+      customPayload &&
+      typeof customPayload.module === 'string' &&
+      Object.prototype.hasOwnProperty.call(this.state, customPayload.module) &&
+      Number.isFinite(Number(customPayload.value))
+    ) {
+      const modKey = customPayload.module;
+      const startMs = getNextStartMs(modKey);
+      const secVal = customPayload.secondaryValue !== undefined && customPayload.secondaryValue !== null && customPayload.secondaryValue !== ''
+        ? Number(customPayload.secondaryValue)
+        : null;
+      this.pushTick(modKey, Number(customPayload.value), {
         timestamp: startMs,
         source: 'simulated-custom',
-        secondaryValue: customPayload.secondaryValue ?? null
+        secondaryValue: Number.isFinite(secVal) ? secVal : null
       });
       this.notifySubscribers();
-      return { preset, activeModule: customPayload.module, summary: this.getPredictiveSummary(customPayload.module) };
+      return { preset, activeModule: modKey, summary: this.getPredictiveSummary(modKey) };
     }
 
     this.notifySubscribers();

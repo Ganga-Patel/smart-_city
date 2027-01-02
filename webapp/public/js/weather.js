@@ -175,7 +175,8 @@ class WeatherDashboardController {
       }
       if (locationPill) {
         locationPill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-amber-500/10 border border-amber-500/30 text-amber-400 animate-pulse';
-        locationPill.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5"></i><span>Fallback: ${d.location}</span>`;
+        locationPill.innerHTML = `<i data-lucide="alert-circle" class="w-3.5 h-3.5"></i><span></span>`;
+        locationPill.querySelector('span').textContent = `Fallback: ${d.location || ''}`;
       }
       if (fallbackToggleBtn) {
         fallbackToggleBtn.classList.replace('bg-dark-800', 'bg-amber-600/30');
@@ -186,7 +187,8 @@ class WeatherDashboardController {
       if (fallbackBanner) fallbackBanner.classList.add('hidden');
       if (locationPill) {
         locationPill.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-500/10 border border-emerald-500/20 text-emerald-400';
-        locationPill.innerHTML = `<i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span>Primary: ${d.location}</span>`;
+        locationPill.innerHTML = `<i data-lucide="map-pin" class="w-3.5 h-3.5"></i><span></span>`;
+        locationPill.querySelector('span').textContent = `Primary: ${d.location || ''}`;
       }
       if (fallbackToggleBtn) {
         fallbackToggleBtn.className = 'flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-semibold bg-dark-800 border border-slate-700 text-slate-300 hover:text-white hover:border-slate-600 transition';

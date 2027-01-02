@@ -125,6 +125,17 @@ class FogGatewayService {
    * Flush buffered offline packets in FIFO order when Cloud sync is available.
    */
   async flushQueue(dbOverride = null) {
+    // Serialize concurrent flush calls so newly enqueued packets are never overwritten
+    if (this._flushPromise) {
+      return this._flushPromise;
+    }
+    this._flushPromise = this._doFlushQueue(dbOverride).finally(() => {
+      this._flushPromise = null;
+    });
+    return this._flushPromise;
+  }
+
+  async _doFlushQueue(dbOverride = null) {
     if (!fs.existsSync(this.queuePath)) {
       return { success: true, flushedCount: 0, remainingCount: 0 };
     }
@@ -149,6 +160,9 @@ class FogGatewayService {
       } catch (_) {
         continue;
       }
+      if (!parsed || typeof parsed !== 'object' || !parsed.nodeId) {
+        continue;
+      }
 
       if (this.securityService && this.securityService.getNodeSecurity(parsed.nodeId).securityState === 'QUARANTINED') {
         this.blockedCloudCount += 1;
@@ -164,17 +178,30 @@ class FogGatewayService {
       }
     }
 
-    if (remaining.length === 0) {
-      fs.writeFileSync(this.queuePath, '', 'utf8');
-    } else {
-      fs.writeFileSync(this.queuePath, remaining.join('\n') + '\n', 'utf8');
+    // Re-read any lines appended while async Cloud sync was in flight
+    try {
+      const latestLines = fs.existsSync(this.queuePath)
+        ? fs.readFileSync(this.queuePath, 'utf8').split(/\r?\n/).filter(Boolean)
+        : [];
+      const appendedDuringFlush = latestLines.slice(lines.length);
+      const merged = [...remaining, ...appendedDuringFlush];
+      if (merged.length === 0) {
+        fs.writeFileSync(this.queuePath, '', 'utf8');
+      } else {
+        fs.writeFileSync(this.queuePath, merged.join('\n') + '\n', 'utf8');
+      }
+      return {
+        success: merged.length === 0,
+        flushedCount,
+        remainingCount: merged.length
+      };
+    } catch (_) {
+      return {
+        success: remaining.length === 0,
+        flushedCount,
+        remainingCount: remaining.length
+      };
     }
-
-    return {
-      success: remaining.length === 0,
-      flushedCount,
-      remainingCount: remaining.length
-    };
   }
 
   /**
@@ -188,7 +215,7 @@ class FogGatewayService {
     // Phase C: AI Security & Trust evaluation at Fog tier BEFORE Cloud sync
     const securityReport =
       this.securityService && !options.bypassSecurity
-        ? this.securityService.evaluatePacket(canonical, this.liveNodes)
+        ? this.securityService.evaluatePacket(canonical, this.liveNodes, { trustedSimulator: Boolean(options.trustedSimulator) })
         : null;
     const isQuarantined = Boolean(securityReport && !securityReport.allowCloudSync);
 
@@ -225,6 +252,10 @@ class FogGatewayService {
       fogLatencyMs: Math.min(fogLatencyMs, 5000),
       trail
     };
+    if (!this.liveNodes.has(canonical.nodeId) && this.liveNodes.size >= 500) {
+      const oldestKey = this.liveNodes.keys().next().value;
+      if (oldestKey !== undefined) this.liveNodes.delete(oldestKey);
+    }
     this.liveNodes.set(canonical.nodeId, nodeRecord);
 
     if (isQuarantined) {
@@ -415,7 +446,7 @@ class FogGatewayService {
       };
     }
 
-    return await this.ingestPacket(raw, ingestOptions);
+    return await this.ingestPacket(raw, { ...ingestOptions, trustedSimulator: true });
   }
 
   async simulateAttack(options = {}) {

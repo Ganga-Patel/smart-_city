@@ -18,11 +18,23 @@ const { initializeApp, cert } = require('firebase-admin/app');
 const { getDatabase } = require('firebase-admin/database');
 const { FogGatewayService } = require('./webapp/fog-gateway-service');
 
+const SAFE_ID_REGEX = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_MQTT_BYTES = 8192;
+
+function isSafeId(val) {
+  return typeof val === 'string' && SAFE_ID_REGEX.test(val);
+}
+
+function parsePlainJsonObject(str) {
+  const parsed = JSON.parse(str);
+  return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
+}
+
 const MQTT_BROKER_URL = process.env.MQTT_BROKER_URL || 'mqtt://broker.hivemq.com:1883';
 const FOG_INGEST_URL = process.env.FOG_INGEST_URL || 'http://localhost:3000/api/fog/ingest';
 const PARKING_INGEST_URL = process.env.PARKING_INGEST_URL || 'http://localhost:3000/api/parking/ingest';
 const TRANSIT_INGEST_URL = process.env.TRANSIT_INGEST_URL || 'http://localhost:3000/api/transit/ingest';
-const SERVICE_ACCOUNT_PATH = path.join(__dirname, 'smartcity-61fad-firebase-adminsdk-fbsvc-eea2762ce1.json');
+const SERVICE_ACCOUNT_PATH = process.env.FIREBASE_SERVICE_ACCOUNT_PATH || path.join(__dirname, 'smartcity-61fad-firebase-adminsdk-fbsvc-eea2762ce1.json');
 
 let db = null;
 if (fs.existsSync(SERVICE_ACCOUNT_PATH)) {
@@ -68,59 +80,93 @@ client.on('connect', () => {
 });
 
 client.on('message', async (topic, message) => {
+  if (!message || message.length > MAX_MQTT_BYTES) {
+    console.warn(`[Fog Bridge] Dropped oversized MQTT message on ${topic}`);
+    return;
+  }
   const rawStr = message.toString();
 
   try {
     // 0. Parking bay occupancy topic: smartcity/parking/<lotId>/<slotId>
     const parkingMatch = topic.match(/^smartcity\/parking\/([^/]+)\/([^/]+)$/);
     if (parkingMatch) {
+      const lotId = parkingMatch[1];
+      const slotId = parkingMatch[2];
+      if (!isSafeId(lotId) || !isSafeId(slotId)) return;
+
       let parsed = {};
       try {
-        parsed = JSON.parse(rawStr);
+        parsed = parsePlainJsonObject(rawStr) || {};
       } catch (_) {
         const rawInt = parseInt(rawStr, 10);
         parsed = { rawSensor: Number.isFinite(rawInt) ? rawInt : 1 };
       }
-      parsed.lotId = parsed.lotId || parkingMatch[1];
-      parsed.slotId = parsed.slotId || parkingMatch[2];
-      parsed.source = parsed.source || 'mqtt-parking';
-      await forwardToWebBackend(parsed, PARKING_INGEST_URL);
+      // Enforce topic-derived IDs so JSON cannot traverse Firebase RTDB paths
+      const occupied = typeof parsed.occupied === 'boolean'
+        ? parsed.occupied
+        : (Number.isFinite(Number(parsed.rawSensor)) ? Number(parsed.rawSensor) === 0 : false);
+      const rawSensor = occupied ? 0 : 1;
+      const payload = {
+        lotId,
+        slotId,
+        occupied,
+        rawSensor,
+        source: typeof parsed.source === 'string' ? parsed.source.slice(0, 40) : 'mqtt-parking'
+      };
+      await forwardToWebBackend(payload, PARKING_INGEST_URL);
       if (db) {
-        await db.ref(`parking/${parsed.lotId}/${parsed.slotId}`).set({
-          occupied: typeof parsed.occupied === 'boolean' ? parsed.occupied : parseInt(parsed.rawSensor, 10) === 0,
-          rawSensor: parsed.rawSensor ?? (parsed.occupied ? 0 : 1),
+        await db.ref(`parking/${lotId}/${slotId}`).set({
+          occupied,
+          rawSensor,
           updatedAt: new Date().toISOString()
         });
       }
-      console.log(`[Fog Bridge] Parking ${parsed.lotId}/${parsed.slotId} forwarded`);
+      console.log(`[Fog Bridge] Parking ${lotId}/${slotId} forwarded`);
       return;
     }
 
     // 0b. Vehicle/Bus live GPS topic: smartcity/vehicles/<vehicleId>/gps
     const vehicleMatch = topic.match(/^smartcity\/vehicles\/([^/]+)\/gps$/);
     if (vehicleMatch) {
-      const parsed = JSON.parse(rawStr);
-      parsed.vehicleId = parsed.vehicleId || vehicleMatch[1];
-      parsed.source = parsed.source || 'mqtt-vehicle-gps';
-      await forwardToWebBackend(parsed, TRANSIT_INGEST_URL);
+      const vehicleId = vehicleMatch[1];
+      if (!isSafeId(vehicleId)) return;
+      const parsed = parsePlainJsonObject(rawStr);
+      if (!parsed) return;
+      const lat = Number(parsed.lat);
+      const lon = Number(parsed.lon);
+      if (!Number.isFinite(lat) || !Number.isFinite(lon) || lat < -90 || lat > 90 || lon < -180 || lon > 180) return;
+
+      const payload = {
+        vehicleId,
+        lat,
+        lon,
+        speedKmh: Number.isFinite(Number(parsed.speedKmh)) ? Number(parsed.speedKmh) : 0,
+        headingDeg: Number.isFinite(Number(parsed.headingDeg)) ? Number(parsed.headingDeg) : 0,
+        satellites: Number.isFinite(Number(parsed.satellites)) ? Number(parsed.satellites) : 0,
+        source: 'mqtt-vehicle-gps'
+      };
+      await forwardToWebBackend(payload, TRANSIT_INGEST_URL);
       if (db) {
-        await db.ref(`vehicles/${parsed.vehicleId}`).set({
-          ...parsed,
+        await db.ref(`vehicles/${vehicleId}`).set({
+          ...payload,
           updatedAt: new Date().toISOString()
         });
       }
-      console.log(`[Fog Bridge] Vehicle ${parsed.vehicleId} (${parsed.lat}, ${parsed.lon}) forwarded`);
+      console.log(`[Fog Bridge] Vehicle ${vehicleId} (${lat}, ${lon}) forwarded`);
       return;
     }
 
     // 1. Canonical multi-node JSON topic: smartcity/nodes/<nodeId>/telemetry
     const nodeMatch = topic.match(/^smartcity\/nodes\/([^/]+)\/telemetry$/);
     if (nodeMatch) {
-      const parsed = JSON.parse(rawStr);
-      parsed.nodeId = parsed.nodeId || nodeMatch[1];
+      const nodeId = nodeMatch[1];
+      if (!isSafeId(nodeId)) return;
+      const parsed = parsePlainJsonObject(rawStr);
+      if (!parsed) return;
+      parsed.nodeId = nodeId;
       const result = await fogGateway.ingestPacket(parsed, { defaults: { ingestPath: 'mqtt-fog-bridge' } });
       await forwardToWebBackend(parsed);
-      console.log(`[Fog Bridge] ${parsed.nodeId} (${parsed.location?.lat}, ${parsed.location?.lon}) synced=${result.cloudSynced} queue=${result.queueDepth}`);
+      console.log(`[Fog Bridge] ${nodeId} (${parsed.location?.lat}, ${parsed.location?.lon}) synced=${result.cloudSynced} queue=${result.queueDepth}`);
       return;
     }
 
